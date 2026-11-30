@@ -24,8 +24,10 @@ import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { appointmentRequests, queueEntries, users } from "../drizzle/schema";
 import { closeDb, getDb, requireDb } from "../server/db";
+import { isPiiEncryptionEnabled } from "../server/encryption";
 import {
   compareCounts,
+  countExistingEnvelopes,
   transformAll,
   transformAppointment,
   transformQueueEntry,
@@ -39,6 +41,7 @@ function parseArgs(argv: string[]): Args {
   const args: Args = { dir: "", dryRun: false, verify: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
+    if (arg === "--") continue; // pnpm forwards the separator literally
     if (arg === "--dir") args.dir = argv[++i] ?? "";
     else if (arg === "--dry-run") args.dryRun = true;
     else if (arg === "--verify") args.verify = true;
@@ -83,6 +86,20 @@ async function main() {
     ...queueT.rejected.map(r => ({ table: "queue_entries", ...r })),
   ];
 
+  const preservedEnvelopes = {
+    appointment_requests: countExistingEnvelopes(sourceAppointments, [
+      "fullName",
+      "contactNumber",
+      "note",
+      "nik",
+      "tempatLahir",
+      "tanggalLahir",
+      "alamatLengkap",
+      "email",
+    ]),
+    queue_entries: countExistingEnvelopes(sourceQueue, ["patientName"]),
+  };
+
   console.log(
     JSON.stringify(
       {
@@ -96,6 +113,7 @@ async function main() {
           appointment_requests: appointmentsT.values.length,
           queue_entries: queueT.values.length,
         },
+        preservedEnvelopes,
         rejected: rejects.length,
       },
       null,
@@ -112,6 +130,12 @@ async function main() {
   if (args.dryRun) {
     console.log("Dry run: nothing written.");
     return;
+  }
+
+  if (!isPiiEncryptionEnabled()) {
+    throw new Error(
+      "PII_ENCRYPTION_KEY/PII_ENCRYPTION_KEYS is not set: refusing to write patient data to Postgres without field-level encryption."
+    );
   }
 
   const db = requireDb(await getDb());
@@ -170,10 +194,14 @@ async function main() {
 }
 
 main().catch(async error => {
+  const cause = (error as { cause?: { message?: string; detail?: string } })
+    .cause;
   console.error(
     "Import failed:",
-    error instanceof Error ? error.message : error
+    error instanceof Error ? error.message.split("\n")[0] : error
   );
+  if (cause?.message) console.error("Cause:", cause.message);
+  if (cause?.detail) console.error("Detail:", cause.detail);
   await closeDb().catch(() => {});
   process.exit(1);
 });

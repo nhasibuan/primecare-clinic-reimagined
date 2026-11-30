@@ -16,7 +16,6 @@
  * docs/MIGRATION_MYSQL_TO_NEON.md.
  */
 
-import { encryptAppointmentPii } from "../repositories/appointmentRepository";
 import { encryptPii } from "../encryption";
 
 export type LegacyRow = Record<string, unknown>;
@@ -29,6 +28,36 @@ const APPOINTMENT_STATUS = new Set(["new", "contacted", "closed"]);
 const QUEUE_STATUS = new Set(["waiting", "serving", "done", "skipped"]);
 const USER_ROLES = new Set(["user", "admin"]);
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Legacy PII is already stored as `v1:` AES-GCM envelopes (the MySQL app
+ * encrypted before the cutover). Re-encrypting a ciphertext would double-wrap
+ * it and overflow the column; leaving it untouched keeps the bytes readable
+ * with whatever key produced them (the runtime key ring decides at read time).
+ * Plaintext values are encrypted with the current primary key.
+ */
+export function encryptOrKeepEnvelope(
+  value: string | null | undefined
+): string | null {
+  if (!value) return value ?? null;
+  if (value.startsWith("v1:")) return value;
+  return encryptPii(value);
+}
+
+/** Counts values already in envelope form (reported by the CLI). */
+export function countExistingEnvelopes(
+  rows: readonly LegacyRow[],
+  fields: readonly string[]
+): number {
+  let count = 0;
+  for (const row of rows) {
+    for (const field of fields) {
+      const value = row[field];
+      if (typeof value === "string" && value.startsWith("v1:")) count++;
+    }
+  }
+  return count;
+}
 
 function asString(value: unknown): string | null {
   if (value === null || value === undefined) return null;
@@ -124,7 +153,21 @@ export function transformAppointment(
     instagramUrl: asString(row.instagramUrl),
   };
 
-  return { ok: true, value: encryptAppointmentPii(plain) };
+  return {
+    ok: true,
+    value: {
+      ...plain,
+      // Preserve existing envelopes; encrypt only plaintext legacy values.
+      fullName: encryptOrKeepEnvelope(plain.fullName)!,
+      contactNumber: encryptOrKeepEnvelope(plain.contactNumber)!,
+      note: encryptOrKeepEnvelope(plain.note),
+      nik: encryptOrKeepEnvelope(plain.nik),
+      tempatLahir: encryptOrKeepEnvelope(plain.tempatLahir),
+      tanggalLahir: encryptOrKeepEnvelope(plain.tanggalLahir),
+      alamatLengkap: encryptOrKeepEnvelope(plain.alamatLengkap),
+      email: encryptOrKeepEnvelope(plain.email),
+    },
+  };
 }
 
 export type ImportedQueueEntry = {
@@ -174,7 +217,7 @@ export function transformQueueEntry(
     value: {
       id,
       queueNumber,
-      patientName: encryptPii(patientName) ?? patientName,
+      patientName: encryptOrKeepEnvelope(patientName)!,
       poli,
       doctorName,
       appointmentRequestId: asId(row.appointmentRequestId),

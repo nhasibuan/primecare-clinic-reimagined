@@ -49,6 +49,28 @@ const defaultSignature =
 
 type FollowUpActivityStatusFilter = "all" | "draft_copied" | "whatsapp_opened";
 
+const DAY_LABELS = [
+  "Senin",
+  "Selasa",
+  "Rabu",
+  "Kamis",
+  "Jumat",
+  "Sabtu",
+  "Minggu",
+] as const;
+
+type DayLabel = (typeof DAY_LABELS)[number];
+
+type ScheduleEntryForm = {
+  service: string;
+  doctorName: string;
+  dayLabel: DayLabel;
+  startTime: string;
+  endTime: string;
+  notes: string;
+  isPublished: boolean;
+};
+
 function getInitialActivityStatusFilter(): FollowUpActivityStatusFilter {
   const value = new URLSearchParams(window.location.search).get(
     "activityStatus"
@@ -72,11 +94,23 @@ export default function ClinicAdmin() {
   } = trpc.admin.listUsers.useQuery(undefined, { enabled: isAdmin });
   const { data: appointmentRequests, isLoading: appointmentRequestsLoading } =
     trpc.appointments.list.useQuery(undefined, { enabled: isAdmin });
+  const { data: scheduleRows } = trpc.clinic.scheduleRows.useQuery(undefined, {
+    enabled: isAdmin,
+  });
   const [profile, setProfile] = useState<ProfileForm>(emptyProfile);
   const [service, setService] = useState({
     name: "",
     summary: "",
     imageUrl: "",
+  });
+  const [scheduleEntry, setScheduleEntry] = useState<ScheduleEntryForm>({
+    service: "",
+    doctorName: "",
+    dayLabel: "Senin",
+    startTime: "09:00",
+    endTime: "21:00",
+    notes: "",
+    isPublished: true,
   });
   const [assetAlt, setAssetAlt] = useState("");
   const [assetCategory, setAssetCategory] = useState<
@@ -220,6 +254,22 @@ export default function ClinicAdmin() {
       ]);
       setService({ name: "", summary: "", imageUrl: "" });
       toast.success("Layanan tersimpan.");
+    },
+    onError: error => toast.error(error.message),
+  });
+
+  const saveSchedule = trpc.clinic.saveSchedule.useMutation({
+    onSuccess: async () => {
+      await Promise.all([
+        utils.clinic.scheduleRows.invalidate(),
+        utils.schedule.getSchedule.invalidate(),
+      ]);
+      setScheduleEntry(current => ({
+        ...current,
+        notes: "",
+        doctorName: "",
+      }));
+      toast.success("Jadwal tersimpan dan langsung tayang.");
     },
     onError: error => toast.error(error.message),
   });
@@ -1070,6 +1120,218 @@ export default function ClinicAdmin() {
                       <p className="mt-2 truncate">{asset.fileName}</p>
                     </a>
                   ))}
+                </div>
+              </div>
+            </section>
+
+            <section className="rounded-[28px] border border-[#173047]/10 bg-white p-6 shadow-[0_12px_30px_rgba(23,48,71,.05)] sm:p-8">
+              <p className="eyebrow">Jadwal praktik</p>
+              <h2 className="mt-3 font-display text-3xl font-semibold tracking-[-.035em]">
+                Atur jam buka per poli
+              </h2>
+              <p className="mt-3 text-sm leading-6 text-[#607684]">
+                Tersimpan di tabel <code>opening_schedules</code> dan langsung
+                dipakai situs publik. Selama tabel kosong, situs memakai jadwal
+                statis bawaan.
+              </p>
+              <div className="mt-6 grid gap-8 lg:grid-cols-[1.05fr_.95fr]">
+                <div className="grid gap-4">
+                  <label className="grid gap-1 text-xs font-bold text-[#395568]">
+                    Layanan
+                    <input
+                      list="schedule-service-options"
+                      value={scheduleEntry.service}
+                      onChange={e =>
+                        setScheduleEntry(current => ({
+                          ...current,
+                          service: e.target.value,
+                        }))
+                      }
+                      placeholder="Poli Umum"
+                      className="rounded-xl border border-[#173047]/15 px-4 py-3 text-sm font-normal outline-none focus:border-[#039CB7]"
+                    />
+                    <datalist id="schedule-service-options">
+                      {data?.services.map(item => (
+                        <option key={item.id} value={item.name} />
+                      ))}
+                    </datalist>
+                  </label>
+                  <div className="grid grid-cols-2 gap-4">
+                    <label className="grid gap-1 text-xs font-bold text-[#395568]">
+                      Hari
+                      <select
+                        value={scheduleEntry.dayLabel}
+                        onChange={e =>
+                          setScheduleEntry(current => ({
+                            ...current,
+                            dayLabel: e.target.value as DayLabel,
+                          }))
+                        }
+                        className="rounded-xl border border-[#173047]/15 px-4 py-3 text-sm font-normal outline-none focus:border-[#039CB7]"
+                      >
+                        {DAY_LABELS.map(day => (
+                          <option key={day} value={day}>
+                            {day}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="grid gap-1 text-xs font-bold text-[#395568]">
+                      Dokter (opsional)
+                      <input
+                        value={scheduleEntry.doctorName}
+                        onChange={e =>
+                          setScheduleEntry(current => ({
+                            ...current,
+                            doctorName: e.target.value,
+                          }))
+                        }
+                        placeholder="dr. Suriani"
+                        className="rounded-xl border border-[#173047]/15 px-4 py-3 text-sm font-normal outline-none focus:border-[#039CB7]"
+                      />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <label className="grid gap-1 text-xs font-bold text-[#395568]">
+                      Mulai
+                      <input
+                        type="time"
+                        value={scheduleEntry.startTime}
+                        onChange={e =>
+                          setScheduleEntry(current => ({
+                            ...current,
+                            startTime: e.target.value,
+                          }))
+                        }
+                        className="rounded-xl border border-[#173047]/15 px-4 py-3 text-sm font-normal outline-none focus:border-[#039CB7]"
+                      />
+                    </label>
+                    <label className="grid gap-1 text-xs font-bold text-[#395568]">
+                      Selesai
+                      <input
+                        type="time"
+                        value={scheduleEntry.endTime}
+                        onChange={e =>
+                          setScheduleEntry(current => ({
+                            ...current,
+                            endTime: e.target.value,
+                          }))
+                        }
+                        className="rounded-xl border border-[#173047]/15 px-4 py-3 text-sm font-normal outline-none focus:border-[#039CB7]"
+                      />
+                    </label>
+                  </div>
+                  <label className="grid gap-1 text-xs font-bold text-[#395568]">
+                    Catatan (opsional)
+                    <input
+                      value={scheduleEntry.notes}
+                      onChange={e =>
+                        setScheduleEntry(current => ({
+                          ...current,
+                          notes: e.target.value,
+                        }))
+                      }
+                      placeholder="Sesuai perjanjian"
+                      className="rounded-xl border border-[#173047]/15 px-4 py-3 text-sm font-normal outline-none focus:border-[#039CB7]"
+                    />
+                  </label>
+                  <label className="flex items-center gap-2 text-sm font-semibold text-[#395568]">
+                    <input
+                      type="checkbox"
+                      checked={scheduleEntry.isPublished}
+                      onChange={e =>
+                        setScheduleEntry(current => ({
+                          ...current,
+                          isPublished: e.target.checked,
+                        }))
+                      }
+                    />
+                    Tayangkan di situs publik
+                  </label>
+                  <button
+                    onClick={() =>
+                      saveSchedule.mutate({
+                        service: scheduleEntry.service.trim(),
+                        doctorName: scheduleEntry.doctorName.trim() || null,
+                        dayLabel: scheduleEntry.dayLabel,
+                        startTime: scheduleEntry.startTime,
+                        endTime: scheduleEntry.endTime,
+                        notes: scheduleEntry.notes.trim() || null,
+                        isPublished: scheduleEntry.isPublished,
+                      })
+                    }
+                    disabled={
+                      saveSchedule.isPending ||
+                      !scheduleEntry.service.trim() ||
+                      !scheduleEntry.startTime ||
+                      !scheduleEntry.endTime
+                    }
+                    className="inline-flex items-center justify-center gap-2 rounded-full bg-[#173047] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#244861] disabled:opacity-60"
+                  >
+                    {saveSchedule.isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Save size={16} />
+                    )}
+                    Simpan jadwal
+                  </button>
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-[#173047]">
+                    Baris jadwal ({scheduleRows?.length ?? 0})
+                  </p>
+                  <div className="mt-3 grid max-h-[420px] gap-2 overflow-auto pr-1">
+                    {(scheduleRows ?? []).map(row => (
+                      <div
+                        key={row.id}
+                        className="rounded-2xl bg-[#f5fafb] p-4"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <p className="text-sm font-bold">
+                            {row.service ?? "Layanan dihapus"} · {row.dayLabel}
+                          </p>
+                          <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#007f98]">
+                            {row.isPublished ? "Tayang" : "Draf"}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs font-semibold text-[#607684]">
+                          {row.startTime ?? "—"}–{row.endTime ?? "—"}
+                          {row.doctorName ? ` · ${row.doctorName}` : ""}
+                        </p>
+                        {row.notes && (
+                          <p className="mt-1 text-xs leading-5 text-[#607684]">
+                            {row.notes}
+                          </p>
+                        )}
+                        <button
+                          onClick={() =>
+                            setScheduleEntry({
+                              service: row.service ?? "",
+                              doctorName: row.doctorName ?? "",
+                              dayLabel: DAY_LABELS.includes(
+                                row.dayLabel as DayLabel
+                              )
+                                ? (row.dayLabel as DayLabel)
+                                : "Senin",
+                              startTime: row.startTime ?? "09:00",
+                              endTime: row.endTime ?? "21:00",
+                              notes: row.notes ?? "",
+                              isPublished: row.isPublished,
+                            })
+                          }
+                          className="mt-2 text-xs font-bold text-[#007f98] underline-offset-2 hover:underline"
+                        >
+                          Ubah baris ini
+                        </button>
+                      </div>
+                    ))}
+                    {(!scheduleRows || scheduleRows.length === 0) && (
+                      <p className="rounded-2xl bg-[#f5fafb] p-4 text-sm leading-6 text-[#607684]">
+                        Belum ada baris jadwal di database. Situs masih memakai
+                        jadwal statis sampai baris pertama disimpan.
+                      </p>
+                    )}
+                  </div>
                 </div>
               </div>
             </section>

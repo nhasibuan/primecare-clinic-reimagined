@@ -14,6 +14,7 @@ import { DB_UNAVAILABLE_ERR_MSG } from "@shared/const";
 import {
   createMediaAsset,
   getAdminClinicContent,
+  getAdminScheduleRows,
   getPublicClinicContent,
   saveClinicProfile,
   saveService,
@@ -99,6 +100,9 @@ export const clinicRouter = router({
         ipAddress: getClientIp(ctx.req),
       });
     }),
+
+  /** Admin: opening-hours rows (including drafts) for the schedule editor. */
+  scheduleRows: adminProcedure.query(() => getAdminScheduleRows()),
 
   /**
    * Admin: create or update an opening-hours row.

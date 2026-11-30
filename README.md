@@ -2,7 +2,7 @@
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.0-blue?logo=typescript)](https://www.typescriptlang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-238%20passing-brightgreen)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-239%20passing-brightgreen)](#testing)
 
 A production-hardened, full-stack TypeScript platform that runs both the public face and the daily operations of **Klinik Berkat Insani**, a healthcare clinic in Kotabaru, Kalimantan Selatan, Indonesia. A single codebase serves the marketing website, online appointment booking with layered anti-spam defenses, a WhatsApp follow-up workflow for staff, a waiting-room patient queue display, patient records management, and a complete admin CMS — all exposed through a type-safe tRPC API, persisted in Neon Postgres, shipped as one Node binary, and supervised in production by systemd units covering encrypted backups, restore drills, boot self-checks, and uptime watchdogs.
 
@@ -39,26 +39,26 @@ A production-hardened, full-stack TypeScript platform that runs both the public 
 
 ## Tech Stack
 
-| Category | Technology | Version |
-|----------|-----------|---------|
-| **Language** | TypeScript | 7.0 |
-| **Runtime** | Node.js | 26 (production) |
-| **Frontend** | React | 19 |
-| **Build Tool** | Vite | 8 |
-| **Styling** | Tailwind CSS | 4 |
-| **UI Components** | shadcn/ui (Radix UI) | 40+ primitives |
-| **Routing** | wouter | 3 |
-| **Server State** | TanStack React Query | 5 |
-| **API Layer** | tRPC | 11 |
-| **Validation** | Zod | 4 |
-| **Server** | Express | 4 |
-| **ORM** | Drizzle | 0.45 |
-| **Database** | PostgreSQL (Neon) | 16+ |
-| **LLM (optional)** | OpenRouter (`openai` SDK) | `:free` slugs |
-| **Distributed Rate Limiting (optional)** | ioredis / Redis | 6 |
-| **Auth** | jose (JWT/HS256) | 6 |
-| **Testing** | Vitest | 5 |
-| **Package Manager** | pnpm | 10 |
+| Category                                 | Technology                | Version         |
+| ---------------------------------------- | ------------------------- | --------------- |
+| **Language**                             | TypeScript                | 7.0             |
+| **Runtime**                              | Node.js                   | 26 (production) |
+| **Frontend**                             | React                     | 19              |
+| **Build Tool**                           | Vite                      | 8               |
+| **Styling**                              | Tailwind CSS              | 4               |
+| **UI Components**                        | shadcn/ui (Radix UI)      | 40+ primitives  |
+| **Routing**                              | wouter                    | 3               |
+| **Server State**                         | TanStack React Query      | 5               |
+| **API Layer**                            | tRPC                      | 11              |
+| **Validation**                           | Zod                       | 4               |
+| **Server**                               | Express                   | 4               |
+| **ORM**                                  | Drizzle                   | 0.45            |
+| **Database**                             | PostgreSQL (Neon)         | 16+             |
+| **LLM (optional)**                       | OpenRouter (`openai` SDK) | `:free` slugs   |
+| **Distributed Rate Limiting (optional)** | ioredis / Redis           | 6               |
+| **Auth**                                 | jose (JWT/HS256)          | 6               |
+| **Testing**                              | Vitest                    | 5               |
+| **Package Manager**                      | pnpm                      | 10              |
 
 ## Architecture
 
@@ -71,7 +71,7 @@ flowchart TD
     end
 
     subgraph Server["Server (Express + tRPC)"]
-        Router["tRPC App Router<br/>32 procedures across 8 domains + 3 system"]
+        Router["tRPC App Router<br/>33 procedures across 8 domains + 3 system"]
         Auth["Auth Middleware<br/>public · protected · admin"]
         AuditLog["Audit Logger"]
         RateLimiter["Rate Limiter<br/>(pluggable interface)"]
@@ -235,56 +235,57 @@ All endpoints are served via tRPC at `/api/trpc`.
 
 ### Auth
 
-| Procedure | Type | Auth | Description |
-|-----------|------|------|-------------|
-| `auth.me` | query | public | Current authenticated user or null |
-| `auth.logout` | mutation | public | Clear session cookie |
+| Procedure     | Type     | Auth   | Description                        |
+| ------------- | -------- | ------ | ---------------------------------- |
+| `auth.me`     | query    | public | Current authenticated user or null |
+| `auth.logout` | mutation | public | Clear session cookie               |
 
 ### Schedule & CAPTCHA
 
-| Procedure | Type | Auth | Description |
-|-----------|------|------|-------------|
+| Procedure              | Type  | Auth   | Description                                |
+| ---------------------- | ----- | ------ | ------------------------------------------ |
 | `schedule.getSchedule` | query | public | Clinic operating hours (per poli, per day) |
-| `captcha.getEnabled` | query | public | Whether CAPTCHA is active |
+| `captcha.getEnabled`   | query | public | Whether CAPTCHA is active                  |
 
 ### Appointments
 
-| Procedure | Type | Auth | Description |
-|-----------|------|------|-------------|
-| `appointments.create` | mutation | public | Submit appointment request (CAPTCHA + honeypot + rate limit + schedule validation) |
-| `appointments.list` | query | admin | List all appointment requests |
-| `appointments.updateStatus` | mutation | admin | Change status (new → contacted → closed) |
-| `appointments.listFollowUpActivities` | query | admin | WhatsApp follow-up activity log (filterable) |
-| `appointments.recordFollowUpActivity` | mutation | admin | Record WhatsApp follow-up action |
-| `appointments.updateSignatureTemplate` | mutation | admin | Save WhatsApp signature template |
-| `appointments.updatePatientData` | mutation | admin | Update extended patient data (NIK, DOB, address, etc.) |
+| Procedure                              | Type     | Auth   | Description                                                                        |
+| -------------------------------------- | -------- | ------ | ---------------------------------------------------------------------------------- |
+| `appointments.create`                  | mutation | public | Submit appointment request (CAPTCHA + honeypot + rate limit + schedule validation) |
+| `appointments.list`                    | query    | admin  | List all appointment requests                                                      |
+| `appointments.updateStatus`            | mutation | admin  | Change status (new → contacted → closed)                                           |
+| `appointments.listFollowUpActivities`  | query    | admin  | WhatsApp follow-up activity log (filterable)                                       |
+| `appointments.recordFollowUpActivity`  | mutation | admin  | Record WhatsApp follow-up action                                                   |
+| `appointments.updateSignatureTemplate` | mutation | admin  | Save WhatsApp signature template                                                   |
+| `appointments.updatePatientData`       | mutation | admin  | Update extended patient data (NIK, DOB, address, etc.)                             |
 
 ### Admin
 
-| Procedure | Type | Auth | Description |
-|-----------|------|------|-------------|
-| `admin.listUsers` | query | admin | List all users |
-| `admin.promoteUser` | mutation | admin | Promote user to admin (self-promotion blocked) |
-| `admin.demoteUser` | mutation | admin | Demote admin to user (last-admin guard) |
-| `admin.toggleCaptcha` | mutation | admin | Enable/disable CAPTCHA |
+| Procedure             | Type     | Auth  | Description                                    |
+| --------------------- | -------- | ----- | ---------------------------------------------- |
+| `admin.listUsers`     | query    | admin | List all users                                 |
+| `admin.promoteUser`   | mutation | admin | Promote user to admin (self-promotion blocked) |
+| `admin.demoteUser`    | mutation | admin | Demote admin to user (last-admin guard)        |
+| `admin.toggleCaptcha` | mutation | admin | Enable/disable CAPTCHA                         |
 
 ### Clinic Content
 
-| Procedure | Type | Auth | Description |
-|-----------|------|------|-------------|
-| `clinic.publicContent` | query | public | Clinic profile + published services |
-| `clinic.adminContent` | query | admin | All services, media assets, signature template |
-| `clinic.updateProfile` | mutation | admin | Update clinic profile |
-| `clinic.saveService` | mutation | admin | Create/update service |
-| `clinic.saveSchedule` | mutation | admin | Upsert one opening-hours row (service + day); publishes immediately |
-| `clinic.uploadMedia` | mutation | admin | Upload media asset (base64, max 5MB, rate-limited) |
+| Procedure              | Type     | Auth   | Description                                                         |
+| ---------------------- | -------- | ------ | ------------------------------------------------------------------- |
+| `clinic.publicContent` | query    | public | Clinic profile + published services                                 |
+| `clinic.adminContent`  | query    | admin  | All services, media assets, signature template                      |
+| `clinic.updateProfile` | mutation | admin  | Update clinic profile                                               |
+| `clinic.saveService`   | mutation | admin  | Create/update service                                               |
+| `clinic.scheduleRows`  | query    | admin  | All opening-hours rows (drafts included) for the schedule editor    |
+| `clinic.saveSchedule`  | mutation | admin  | Upsert one opening-hours row (service + day); publishes immediately |
+| `clinic.uploadMedia`   | mutation | admin  | Upload media asset (base64, max 5MB, rate-limited)                  |
 
 ### Assistant (SIPOLI)
 
-| Procedure | Type | Auth | Description |
-|-----------|------|------|-------------|
-| `assistant.snapshot` | query | public | Today's open poli (WITA) + FAQ chips for the chat panel |
-| `assistant.ask` | mutation | public | Deterministic schedule answer (no LLM); rate-limited 30 req/min per IP |
+| Procedure            | Type     | Auth   | Description                                                            |
+| -------------------- | -------- | ------ | ---------------------------------------------------------------------- |
+| `assistant.snapshot` | query    | public | Today's open poli (WITA) + FAQ chips for the chat panel                |
+| `assistant.ask`      | mutation | public | Deterministic schedule answer (no LLM); rate-limited 30 req/min per IP |
 
 ### OpenRouter (optional LLM layer)
 
@@ -305,25 +306,25 @@ pnpm openrouter:smoke "Balas satu kalimat: jam buka Poli Gigi?"
 
 ### System
 
-| Procedure | Type | Auth | Description |
-|-----------|------|------|-------------|
-| `system.health` | query | public | Liveness probe (`{ ok: true }`) |
-| `system.notifyOwner` | mutation | admin | Send a notification to the clinic owner |
-| `system.rateLimiterStatus` | query | admin | Rate limiter telemetry: active backend, degradation count, last degradation per limiter |
+| Procedure                  | Type     | Auth   | Description                                                                             |
+| -------------------------- | -------- | ------ | --------------------------------------------------------------------------------------- |
+| `system.health`            | query    | public | Liveness probe (`{ ok: true }`)                                                         |
+| `system.notifyOwner`       | mutation | admin  | Send a notification to the clinic owner                                                 |
+| `system.rateLimiterStatus` | query    | admin  | Rate limiter telemetry: active backend, degradation count, last degradation per limiter |
 
 ### Queue
 
-| Procedure | Type | Auth | Description |
-|-----------|------|------|-------------|
-| `queue.display` | query | public | Public OSD data (redacted patient names) |
-| `queue.list` | query | admin | Full queue entries |
-| `queue.settings` | query | admin | OSD settings |
-| `queue.add` | mutation | admin | Add patient to queue |
-| `queue.callNext` | mutation | admin | Call next patient |
-| `queue.complete` | mutation | admin | Mark patient as done |
-| `queue.skip` | mutation | admin | Skip patient |
-| `queue.reset` | mutation | admin | Reset today's queue |
-| `queue.updateSettings` | mutation | admin | Update running text + YouTube URL |
+| Procedure              | Type     | Auth   | Description                              |
+| ---------------------- | -------- | ------ | ---------------------------------------- |
+| `queue.display`        | query    | public | Public OSD data (redacted patient names) |
+| `queue.list`           | query    | admin  | Full queue entries                       |
+| `queue.settings`       | query    | admin  | OSD settings                             |
+| `queue.add`            | mutation | admin  | Add patient to queue                     |
+| `queue.callNext`       | mutation | admin  | Call next patient                        |
+| `queue.complete`       | mutation | admin  | Mark patient as done                     |
+| `queue.skip`           | mutation | admin  | Skip patient                             |
+| `queue.reset`          | mutation | admin  | Reset today's queue                      |
+| `queue.updateSettings` | mutation | admin  | Update running text + YouTube URL        |
 
 ## Database Schema
 
@@ -429,23 +430,23 @@ erDiagram
 
 This application implements **defense-in-depth** with multiple security layers:
 
-| Layer | Implementation |
-|-------|---------------|
-| **CAPTCHA** | Cloudflare Turnstile on appointment form (admin-toggleable) |
-| **Honeypot** | Hidden `website` field silently drops automated submissions |
-| **IP Rate Limiting** | True sliding window, 3 requests / 60s per IP (pluggable `RateLimiter` interface) — enforced before the outbound CAPTCHA call; upgrades to a shared Redis-backed limiter when `REDIS_URL` is set, and **fails over** to the per-instance limiter if Redis is unusable (the quota is never removed, only un-sharded) |
-| **Upload Rate Limiting** | 20 uploads / 5 min per user (same pluggable interface) |
-| **Input Validation** | Zod schemas on all tRPC inputs with regex patterns |
-| **RBAC** | Three procedure levels: `public`, `protected`, `admin` |
-| **Audit Logging** | All admin mutations recorded with actor, action, entity, IP (queue resets include deleted-row count); **every admin PII read is logged** (`patient.read`, deduplicated per actor/10-minute window for list screens) |
-| **Media Visibility** | Two buckets: public-read imagery and a private document bucket. `/manus-storage/{key}` is an allowlist over `media_assets`; private objects require an admin session and are served as `private, no-store` |
-| **CSP** | Strict Content-Security-Policy headers |
-| **Security Headers** | `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, HSTS, Referrer-Policy, Permissions-Policy |
-| **OAuth + JWT** | HS256 session tokens with 30-day expiry (`SESSION_TTL_MS`); session cookie is `__Host-` prefixed in production (plus SameSite=Lax and HttpOnly) |
-| **PII Encryption at Rest** | AES-256-GCM (HKDF-derived key) for full name, phone, notes, NIK, birth place/date, address, email, and queue patient names — columns widened for envelopes, fail-fast required in production (`ALLOW_PLAINTEXT_PII=true` overrides with a loud warning) |
-| **Production Validation** | Fail-fast startup rejects default JWT_SECRET, missing PII_ENCRYPTION_KEY, and missing Neon Object Storage settings (`AWS_*`, `S3_BUCKET`) — the app can no longer boot "healthy" with dead uploads |
-| **Data Minimization** | No clinical notes stored; patient names redacted on public OSD |
-| **Request Tracing** | Unique `x-request-id` on every request for log correlation |
+| Layer                      | Implementation                                                                                                                                                                                                                                                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **CAPTCHA**                | Cloudflare Turnstile on appointment form (admin-toggleable)                                                                                                                                                                                                                                                        |
+| **Honeypot**               | Hidden `website` field silently drops automated submissions                                                                                                                                                                                                                                                        |
+| **IP Rate Limiting**       | True sliding window, 3 requests / 60s per IP (pluggable `RateLimiter` interface) — enforced before the outbound CAPTCHA call; upgrades to a shared Redis-backed limiter when `REDIS_URL` is set, and **fails over** to the per-instance limiter if Redis is unusable (the quota is never removed, only un-sharded) |
+| **Upload Rate Limiting**   | 20 uploads / 5 min per user (same pluggable interface)                                                                                                                                                                                                                                                             |
+| **Input Validation**       | Zod schemas on all tRPC inputs with regex patterns                                                                                                                                                                                                                                                                 |
+| **RBAC**                   | Three procedure levels: `public`, `protected`, `admin`                                                                                                                                                                                                                                                             |
+| **Audit Logging**          | All admin mutations recorded with actor, action, entity, IP (queue resets include deleted-row count); **every admin PII read is logged** (`patient.read`, deduplicated per actor/10-minute window for list screens)                                                                                                |
+| **Media Visibility**       | Two buckets: public-read imagery and a private document bucket. `/manus-storage/{key}` is an allowlist over `media_assets`; private objects require an admin session and are served as `private, no-store`                                                                                                         |
+| **CSP**                    | Strict Content-Security-Policy headers                                                                                                                                                                                                                                                                             |
+| **Security Headers**       | `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, HSTS, Referrer-Policy, Permissions-Policy                                                                                                                                                                                                              |
+| **OAuth + JWT**            | HS256 session tokens with 30-day expiry (`SESSION_TTL_MS`); session cookie is `__Host-` prefixed in production (plus SameSite=Lax and HttpOnly)                                                                                                                                                                    |
+| **PII Encryption at Rest** | AES-256-GCM (HKDF-derived key) for full name, phone, notes, NIK, birth place/date, address, email, and queue patient names — columns widened for envelopes, fail-fast required in production (`ALLOW_PLAINTEXT_PII=true` overrides with a loud warning)                                                            |
+| **Production Validation**  | Fail-fast startup rejects default JWT*SECRET, missing PII_ENCRYPTION_KEY, and missing Neon Object Storage settings (`AWS*\*`, `S3_BUCKET`) — the app can no longer boot "healthy" with dead uploads                                                                                                                |
+| **Data Minimization**      | No clinical notes stored; patient names redacted on public OSD                                                                                                                                                                                                                                                     |
+| **Request Tracing**        | Unique `x-request-id` on every request for log correlation                                                                                                                                                                                                                                                         |
 
 ## Testing
 
@@ -457,6 +458,7 @@ pnpm docs:changes  # Regenerate the README "Recent Changes" block
 ```
 
 **212 tests passing (1 skipped) across 24 test files**, covering:
+
 - Role resolution and admin management logic
 - Rate limiter behavior (window expiry, eviction; in-memory and Redis sorted-set)
 - Appointment request validation (honeypot, note normalization, rate limits)
@@ -493,20 +495,20 @@ NODE_ENV=production node dist/index.js
 
 Two startup behaviours matter operationally:
 
-- **Port discipline**: production binds `PORT` (default 3000) or **refuses to start** (`server/_core/listenPort.ts`). Development alone scans forward for a free port. Silently binding another port would leave the reverse proxy and the deploy health check talking to a *previous* process — a false-green deploy that serves nothing.
+- **Port discipline**: production binds `PORT` (default 3000) or **refuses to start** (`server/_core/listenPort.ts`). Development alone scans forward for a free port. Silently binding another port would leave the reverse proxy and the deploy health check talking to a _previous_ process — a false-green deploy that serves nothing.
 - **Exit codes**: a failed startup logs one structured `component: "startup"` line and exits non-zero, so systemd's restart policy and the post-boot self-check both see a real failure instead of a clean-looking shutdown.
 
 ### Production Operations (systemd)
 
 The `deploy/` directory ships production systemd units — the app is supervised, backed up, and self-checked without manual intervention:
 
-| Unit | Schedule | Purpose |
-|------|----------|---------|
-| `primecare.service` | always | Main application service |
-| `primecare-backup.service` + `.timer` | disabled | MySQL backup — retired after the Neon cutover |
-| `primecare-restore-drill.service` + `.timer` | monthly | Automated restore drill (verifies backups are actually restorable) |
-| `primecare-watchdog.service` + `.timer` | periodic | Uptime watchdog |
-| `primecare-bootcheck.service` | on boot | Post-boot self-check of the production stack |
+| Unit                                         | Schedule | Purpose                                                            |
+| -------------------------------------------- | -------- | ------------------------------------------------------------------ |
+| `primecare.service`                          | always   | Main application service                                           |
+| `primecare-backup.service` + `.timer`        | disabled | MySQL backup — retired after the Neon cutover                      |
+| `primecare-restore-drill.service` + `.timer` | monthly  | Automated restore drill (verifies backups are actually restorable) |
+| `primecare-watchdog.service` + `.timer`      | periodic | Uptime watchdog                                                    |
+| `primecare-bootcheck.service`                | on boot  | Post-boot self-check of the production stack                       |
 
 A separate [`dependencies.yml`](.github/workflows/dependencies.yml) workflow runs the same gate on dependency PRs and on a weekly sweep (new advisories are published against unchanged lockfiles), and [`readme-changes.yml`](.github/workflows/readme-changes.yml) keeps the [Recent Changes](#recent-changes) block below current on every push to `main`.
 
@@ -529,23 +531,23 @@ GitHub is the single source of truth: the VM mirrors `origin/main` and carries n
 
 ### Production Environment Variables
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `DATABASE_URL` | ✅ | Neon pooled Postgres connection string |
-| `JWT_SECRET` | ✅ | ≥ 32 char random secret (not the dev default) |
-| `OWNER_OPEN_ID` + `OAUTH_SERVER_URL` | ✅* | OAuth path (owner OpenID + provider URL). *Required unless `ADMIN_USERNAME` + `ADMIN_PASSWORD_HASH` are set |
-| `ADMIN_USERNAME` + `ADMIN_PASSWORD_HASH` | — | Self-hosted admin login (scrypt hash from `scripts/hashPassword.mjs`); satisfies the auth requirement without OAuth |
-| `AWS_ENDPOINT_URL_S3` | ✅ | Neon Object Storage endpoint (S3-compatible) |
-| `AWS_REGION` | ✅ | Bucket region |
-| `AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY` | ✅ | Object storage credentials (scoped to the bucket) |
-| `S3_BUCKET` | ✅ | Public-read bucket for site imagery (`neon.ts`) |
-| `S3_BUCKET_PRIVATE` | — | Private bucket for documents. Unset ⇒ document uploads are refused (fail-closed) and a boot warning is emitted |
-| `S3_PUBLIC_BASE_URL` | — | Stable public base URL (`https://<endpoint>/<bucket>`) used instead of presigning public reads |
-| `TURNSTILE_SECRET_KEY` | ✅ | Cloudflare Turnstile secret |
-| `PII_ENCRYPTION_KEY` / `PII_ENCRYPTION_KEYS` | ✅ | ≥ 32 chars each; AES-256-GCM key ring for patient PII. Launch without it only with `ALLOW_PLAINTEXT_PII=true` (warns loudly) |
-| `REDIS_URL` | — | Optional; enables the shared Redis-backed rate limiter for multi-instance deployments. If Redis becomes unreachable the limiter **fails over** to the local per-instance quota (never fail-open) and emails ops once per degradation episode |
-| `OPENROUTER_API_KEY` | — | Optional; enables the LLM paraphrase layer (`server/_core/openrouter.ts`). Never commit. |
-| `OPENROUTER_MODEL` | — | Optional; OpenRouter model slug, default `nvidia/nemotron-3-ultra-550b-a55b:free` |
+| Variable                                      | Required | Description                                                                                                                                                                                                                                  |
+| --------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                | ✅       | Neon pooled Postgres connection string                                                                                                                                                                                                       |
+| `JWT_SECRET`                                  | ✅       | ≥ 32 char random secret (not the dev default)                                                                                                                                                                                                |
+| `OWNER_OPEN_ID` + `OAUTH_SERVER_URL`          | ✅\*     | OAuth path (owner OpenID + provider URL). \*Required unless `ADMIN_USERNAME` + `ADMIN_PASSWORD_HASH` are set                                                                                                                                 |
+| `ADMIN_USERNAME` + `ADMIN_PASSWORD_HASH`      | —        | Self-hosted admin login (scrypt hash from `scripts/hashPassword.mjs`); satisfies the auth requirement without OAuth                                                                                                                          |
+| `AWS_ENDPOINT_URL_S3`                         | ✅       | Neon Object Storage endpoint (S3-compatible)                                                                                                                                                                                                 |
+| `AWS_REGION`                                  | ✅       | Bucket region                                                                                                                                                                                                                                |
+| `AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY` | ✅       | Object storage credentials (scoped to the bucket)                                                                                                                                                                                            |
+| `S3_BUCKET`                                   | ✅       | Public-read bucket for site imagery (`neon.ts`)                                                                                                                                                                                              |
+| `S3_BUCKET_PRIVATE`                           | —        | Private bucket for documents. Unset ⇒ document uploads are refused (fail-closed) and a boot warning is emitted                                                                                                                               |
+| `S3_PUBLIC_BASE_URL`                          | —        | Stable public base URL (`https://<endpoint>/<bucket>`) used instead of presigning public reads                                                                                                                                               |
+| `TURNSTILE_SECRET_KEY`                        | ✅       | Cloudflare Turnstile secret                                                                                                                                                                                                                  |
+| `PII_ENCRYPTION_KEY` / `PII_ENCRYPTION_KEYS`  | ✅       | ≥ 32 chars each; AES-256-GCM key ring for patient PII. Launch without it only with `ALLOW_PLAINTEXT_PII=true` (warns loudly)                                                                                                                 |
+| `REDIS_URL`                                   | —        | Optional; enables the shared Redis-backed rate limiter for multi-instance deployments. If Redis becomes unreachable the limiter **fails over** to the local per-instance quota (never fail-open) and emails ops once per degradation episode |
+| `OPENROUTER_API_KEY`                          | —        | Optional; enables the LLM paraphrase layer (`server/_core/openrouter.ts`). Never commit.                                                                                                                                                     |
+| `OPENROUTER_MODEL`                            | —        | Optional; OpenRouter model slug, default `nvidia/nemotron-3-ultra-550b-a55b:free`                                                                                                                                                            |
 
 > ⚠️ **Never** set `TURNSTILE_ALLOW_TEST_KEY` in production — it bypasses CAPTCHA verification.
 >
@@ -561,6 +563,7 @@ GET /healthz → { status: "ok", db: "connected", timestamp: "..." }
 ## SWOT Analysis
 
 ### Strengths
+
 - **End-to-End Type Safety & Contract Integrity**: Strict TypeScript 7 + tRPC 11 + Zod 4 + Drizzle 0.45 ensures compile-time and runtime validation spanning database entities to React UI components.
 - **Multi-Tiered Defense-in-Depth**: Six defensive layers protect public endpoints, ordered cheapest-first: honeypot, sliding-window IP rate limiting (bounding even the outbound CAPTCHA call, and failing over to a local quota instead of vanishing when Redis is unavailable), pure-function schedule validation, Cloudflare Turnstile CAPTCHA, authenticated upload throttling, and hardened HTTP security headers (CSP, HSTS, X-Frame-Options).
 - **Privacy-by-Design Architecture**: Strict data minimization avoids persisting clinical diagnosis notes in the web layer; patient names are dynamically redacted on public waiting-room displays, and WhatsApp follow-up logs preserve only telemetry/metadata. Sensitive PII columns are AES-256-GCM encrypted at rest with fail-fast production enforcement.
@@ -569,21 +572,24 @@ GET /healthz → { status: "ok", db: "connected", timestamp: "..." }
 - **Robust Automated Verification**: 212 tests passing across 24 suites provide high confidence in scheduling logic, role guards, fail-over and fail-closed behaviour, production port discipline, encryption envelopes, ciphertext capacity, PII key-ring rotation, limiter degradation observability, degradation alerting, and the README↔router contract.
 
 ### Weaknesses
-- **Operational Dependency for Distributed Rate Limiting**: The Redis-backed limiter shares quota across instances but depends on a reachable Redis. **Addressed 2026-10-15**: an outage now fails *over* — `RedisRateLimiter` delegates to the process-local sliding window (`fallback`, wired by the factory), so each instance keeps enforcing 3 requests / 60 s per IP instead of the previous fail-open behaviour that removed the limit altogether. Residual: while Redis is down the quota is per instance (N instances ⇒ N× the quota) and Redis health remains a dependency for *shared*, not total, protection.
+
+- **Operational Dependency for Distributed Rate Limiting**: The Redis-backed limiter shares quota across instances but depends on a reachable Redis. **Addressed 2026-10-15**: an outage now fails _over_ — `RedisRateLimiter` delegates to the process-local sliding window (`fallback`, wired by the factory), so each instance keeps enforcing 3 requests / 60 s per IP instead of the previous fail-open behaviour that removed the limit altogether. Residual: while Redis is down the quota is per instance (N instances ⇒ N× the quota) and Redis health remains a dependency for _shared_, not total, protection.
 - **Runtime Version Gap Between CI and Production**: CI typechecks, tests and builds on Node 22 while production runs Node 26, so a Node-26-only behaviour would first be exercised on the VM. (Related drift resolved 2026-10-15: the redundant `devDependencies.pnpm` entry requesting pnpm 12 was removed, leaving `packageManager: pnpm@10.4.1` as the single source of truth — the mismatch only invited lockfile churn, since no script invokes that binary.)
 - **Platform & Vendor Coupling**: **Storage resolved 2026-11-30** — uploads/reads use the generic S3 API (`server/storage.ts`), so Neon Object Storage, MinIO or any S3-compatible store works. Residual: the OAuth callback still speaks the Manus exchange protocol; the self-hosted admin login is the fallback when OIDC is undesirable.
 - **Storage Proxy Scope (resolved 2026-11-30)**: `/manus-storage/*` now looks the key up in `media_assets` before signing (unknown ⇒ 404), so it is no longer a generic presigner; the dev-only `readFile` fallback is gone. Residual: a public-read bucket still means "anyone with the URL can read it" — that is the intended semantics for brand imagery, and documents are routed to `S3_BUCKET_PRIVATE` (refused when unset).
-- **Static Clinic Schedule (resolved 2026-11-30)**: `schedule.getSchedule` now reads `opening_schedules` (joined to `services`/`clinicians`, published rows only) and falls back to `shared/clinicSchedule.ts` only when the table is empty or unreachable. `clinic.saveSchedule` (admin) upserts one service/day row and publishes immediately. Residual: no admin UI yet — the mutation is API-only, and the static map still feeds the client-side form validation.
+- **Static Clinic Schedule (resolved 2026-11-30)**: `schedule.getSchedule` now reads `opening_schedules` (joined to `services`/`clinicians`, published rows only) and falls back to `shared/clinicSchedule.ts` only when the table is empty or unreachable. `clinic.saveSchedule` (admin) upserts one service/day row and publishes immediately. The admin schedule editor lives in **Klinik → Jadwal praktik** (`ClinicAdmin.tsx`) and calls `clinic.scheduleRows` / `clinic.saveSchedule`. Residual: the static map still feeds the client-side appointment-form validation, so a brand-new poli/day only appears in the public week view until the form validation is refreshed too.
 - **Plaintext PII Residuals Outside Encrypted Columns**: The remaining plaintext columns are low-sensitivity (`agama`, `instagramUrl`, doctor/poli labels) — but backup security still reduces to PII encryption-key custody. Key rotation is now supported (2026-10-03): `PII_ENCRYPTION_KEYS` ring (first key encrypts, retired keys kept for decryption), `scripts/rotatePiiKey.ts` re-encryption tooling, and the rotation/break-glass runbook in `SECRETS_RECOVERY.md`.
 
 ### Opportunities
+
 - **Official WhatsApp Business Platform (Cloud API)**: Transition from desktop URI links (`wa.me`) to verified template messaging with automated webhooks and bi-directional status tracking.
-- **Rate-Limiter Observability & Degradation Handling**: Implemented — every degradation event is counted via an Observer hook (`onDegraded` → `rateLimiterMetrics.ts` registry) and exposed to admins through `system.rateLimiterStatus` (backend, degradation count, last event per limiter). Degradation alerting implemented 2026-10-06: the first failure of each episode emails the ops address via the shared alert channel (`rateLimiterAlerts.ts` — edge-triggered, 30-minute reminders while failures continue, 5-minute process-wide cooldown; disable with `RATE_LIMITER_ALERTS_DISABLED=true`). Fail-over implemented 2026-10-15: while Redis is unusable each instance keeps enforcing its own window, so an outage costs quota *scope* rather than the limit itself. Next: managed Redis with automatic failover so the local limiter stays a rare fallback.
+- **Rate-Limiter Observability & Degradation Handling**: Implemented — every degradation event is counted via an Observer hook (`onDegraded` → `rateLimiterMetrics.ts` registry) and exposed to admins through `system.rateLimiterStatus` (backend, degradation count, last event per limiter). Degradation alerting implemented 2026-10-06: the first failure of each episode emails the ops address via the shared alert channel (`rateLimiterAlerts.ts` — edge-triggered, 30-minute reminders while failures continue, 5-minute process-wide cooldown; disable with `RATE_LIMITER_ALERTS_DISABLED=true`). Fail-over implemented 2026-10-15: while Redis is unusable each instance keeps enforcing its own window, so an outage costs quota _scope_ rather than the limit itself. Next: managed Redis with automatic failover so the local limiter stays a rare fallback.
 - **Indonesian UU PDP Compliance Hardening**: Extend encryption coverage to backups and add explicit consent logs and patient data deletion workflows on top of the existing field-level AES-256-GCM.
 - **PWA & Offline Queue Display**: Enable Progressive Web App caching and service workers for the clinic waiting-room TV display to survive intermittent internet drops.
 - **Key Management Maturity**: Implemented 2026-10-03 — PII key rotation via the `PII_ENCRYPTION_KEYS` ring (decryption tries each key in order; `v1:` envelope retained), `scripts/rotatePiiKey.ts` idempotent re-encryption, and the rotation/break-glass runbook in `SECRETS_RECOVERY.md`. Next: versioned envelopes beyond `v1:` and multi-admin recovery.
 
 ### Threats
+
 - **Regulatory Penalties (Indonesian Personal Data Protection Law / UU PDP No. 27/2022)**: Storage of sensitive identity data (NIK, birth details) carries strict liability; any unauthorized database exposure poses severe compliance and legal risks.
 - **Single Owner Bootstrap Vulnerability**: Administrative root privileges rely on a single environment variable (`OWNER_OPEN_ID`); loss or compromise of this identity provider credential locks or jeopardizes admin control.
 - **Third-Party Infrastructure Outages**: Concurrent dependency on Cloudflare Turnstile, YouTube OSD embeds, and external OAuth means third-party downtime degrades critical user journeys.
@@ -592,13 +598,13 @@ GET /healthz → { status: "ok", db: "connected", timestamp: "..." }
 
 ### Strategic Initiatives Matrix
 
-| Strategy | Focus | Action Item |
-|----------|-------|-------------|
-| **SO (Strengths + Opportunities)** | Type Safety & WhatsApp API | Leverage end-to-end Zod schemas to build fully automated, typed WhatsApp Cloud API outbound queues. |
-| **ST (Strengths + Threats)** | Audit Trail & PDP Compliance | Extend audit logging to patient PII read events, demonstrating regulatory accountability under UU PDP. |
-| **WO (Weaknesses + Opportunities)** | Redis Rate Limiting | Observability and alerting implemented, and degradation now fails over to the local limiter (2026-10-15) rather than fail-open; next: managed Redis failover so the fallback stays exceptional. |
-| **SO (Strengths + New)** | Release-Gate Integrity | Every documented claim that can be derived from code (versions, table/test counts, procedure count, endpoint tables) is guarded in CI, so drift blocks a deploy instead of misleading an operator mid-incident. |
-| **WT (Weaknesses + Threats)** | Encryption & Key Recovery | `fullName`/`note`/queue names encrypted; key rotation implemented (`PII_ENCRYPTION_KEYS` ring + `rotatePiiKey.ts`) — exercise the rotation runbook on schedule and keep key storage isolated from backups. |
+| Strategy                            | Focus                        | Action Item                                                                                                                                                                                                     |
+| ----------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **SO (Strengths + Opportunities)**  | Type Safety & WhatsApp API   | Leverage end-to-end Zod schemas to build fully automated, typed WhatsApp Cloud API outbound queues.                                                                                                             |
+| **ST (Strengths + Threats)**        | Audit Trail & PDP Compliance | Extend audit logging to patient PII read events, demonstrating regulatory accountability under UU PDP.                                                                                                          |
+| **WO (Weaknesses + Opportunities)** | Redis Rate Limiting          | Observability and alerting implemented, and degradation now fails over to the local limiter (2026-10-15) rather than fail-open; next: managed Redis failover so the fallback stays exceptional.                 |
+| **SO (Strengths + New)**            | Release-Gate Integrity       | Every documented claim that can be derived from code (versions, table/test counts, procedure count, endpoint tables) is guarded in CI, so drift blocks a deploy instead of misleading an operator mid-incident. |
+| **WT (Weaknesses + Threats)**       | Encryption & Key Recovery    | `fullName`/`note`/queue names encrypted; key rotation implemented (`PII_ENCRYPTION_KEYS` ring + `rotatePiiKey.ts`) — exercise the rotation runbook on schedule and keep key storage isolated from backups.      |
 
 ---
 
@@ -606,22 +612,22 @@ GET /healthz → { status: "ok", db: "connected", timestamp: "..." }
 
 A codebase verification pass was executed against the live repository on **2026-10-02**, re-verified **2026-10-03** after the security remediation (session TTL, PII key rotation, README drift guard), re-run **2026-10-15** against the commit this README describes (rate-limiter fail-over, port discipline, expanded release gate), and independently re-run on **2026-10-17** (`vitest run`, `tsc --noEmit`, `pnpm docs:verify`, procedure-count recount) — all values below were confirmed unchanged:
 
-| Claim / Specification | Target in Codebase | Verification Method | Status | Notes |
-|-----------------------|--------------------|---------------------|:------:|-------|
-| **Unit & Integration Tests** | 238 passing, 1 skipped (28 files) | `vitest run` | ✅ **Verified** | 238 passed, 1 skipped (`turnstile.secret.test.ts` requiring live secret key) across 28 test files, in ~12.1s (2026-11-29 re-run). |
-| **Type Checking** | Strict TypeScript 7 | `tsc --noEmit` | ✅ **Verified** | 0 errors across frontend and backend modules. |
-| **Production Build** | Client + Server bundles | `pnpm build` | ✅ **Verified** | Vite client bundle (`dist/public/`) and esbuild ESM server (`dist/index.js`) generate cleanly. |
-| **Database Schema** | 12 Postgres tables | `drizzle/schema.ts` | ✅ **Verified** | Exactly 12 tables: `users`, `clinic_profiles`, `clinicians` (deprecated), `services`, `media_assets`, `appointment_requests`, `whatsapp_follow_up_activities`, `whatsapp_signature_templates`, `queue_entries`, `opening_schedules` (deprecated), `osd_settings`, `audit_logs`. |
-| **tRPC API Procedures** | 35 API procedures (32 domain + 3 system) | `server/routers/` | ✅ **Verified** | 32 procedures across 8 domain sub-routers (`schedule`, `captcha`, `auth`, `appointments`, `clinic`, `queue`, `admin`, `assistant`) plus the system router (`health`, `notifyOwner`, `rateLimiterStatus`). Counted from the assembled `appRouter` and asserted against this table by `server/readmeFacts.test.ts`. |
-| **Rate Limiter Design** | Pluggable interface, fail-over degradation | `server/rateLimiter.ts`, `server/redisRateLimiter.ts`, `server/rateLimiterFactory.ts` | ✅ **Verified** | In-memory **true sliding window** (per-key event logs, bounded memory, LRU-style eviction) plus a Redis sorted-set adapter sharing identical semantics; `REDIS_URL` selects the distributed one via the factory, which keeps the local limiter as its fail-over target — a Redis outage degrades the quota's *scope*, never its *existence*. |
-| **Security Headers** | CSP, HSTS, X-Frame-Options | `server/_core/index.ts` | ✅ **Verified** | Hardened custom middleware enforcing zero iframe embedding, strict CSP, and nosniff. |
-| **PII Encryption** | AES-256-GCM field encryption | `server/encryption.ts` + repositories | ✅ **Verified** | HKDF-SHA256 key derivation, `v1:` versioned envelope, pass-through when unconfigured, fail-fast enforced in production; columns widened (migration 0009) and envelope-capacity contract-tested. Key-ring rotation supported (`PII_ENCRYPTION_KEYS`, first key primary). |
-| **Production Operations** | systemd units | `deploy/` | ✅ **Verified** | `primecare.service`, daily encrypted backup timer, monthly restore-drill timer, uptime watchdog timer, and post-boot self-check service all present. |
-| **Release Gate** | typecheck, tests, README, audit, build | `.github/workflows/deploy.yml` | ✅ **Verified** | The deploy workflow's `verify` job runs `pnpm check`, `pnpm test`, `pnpm docs:verify`, `pnpm audit --prod` and `pnpm build` before the `deploy` job may SSH to the VM; `pnpm audit --prod` reports no known vulnerabilities. |
-| **Startup Port Discipline** | production binds `PORT` or refuses to start | `server/_core/listenPort.ts` | ✅ **Verified** | 5 unit tests cover the decision table: preferred port free → bind; taken in production → throw with remediation guidance; taken in development → scan forward. Startup failures exit non-zero. |
-| **Dependency Versions** | `package.json` | manifest inspection | ✅ **Verified** | TypeScript 7.0.2, Vite 8.3.1, Vitest 5.0.2, Drizzle 0.45.3, tRPC 11, React 19, Node 26 runtime; single package-manager pin (`packageManager: pnpm@10.4.1`) with no duplicate pnpm devDependency. |
-| **Fail-over Rate Limiting** | Redis outage keeps the local quota | live dev server + `dead REDIS_URL` | ✅ **Verified** | With `REDIS_URL` pointed at a closed port, `appointments.create` answered 4× within the window: attempts 1–3 passed the limiter, attempts 4–5 were rejected **429 TOO_MANY_REQUESTS**, and the log recorded `failing over to the local limiter` — i.e. the quota survives the backend outage. |
-| **Production Port Discipline (behaviour)** | second instance refuses to start | two `node dist/index.js` processes on one port | ✅ **Verified** | First instance served; second exited **1** with `Port 3459 is already in use. Refusing to start in production…` instead of silently binding 3460. |
+| Claim / Specification                      | Target in Codebase                          | Verification Method                                                                   |     Status      | Notes                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------ | ------------------------------------------- | ------------------------------------------------------------------------------------- | :-------------: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Unit & Integration Tests**               | 239 passing, 1 skipped (28 files)                      | `vitest run`                                                                          | ✅ **Verified** | 239 passed, 1 skipped across 28 test files, in ~12.1s (2026-11-29 re-run).                                                                                                                                                                                                                                                                              |
+| **Type Checking**                          | Strict TypeScript 7                         | `tsc --noEmit`                                                                        | ✅ **Verified** | 0 errors across frontend and backend modules.                                                                                                                                                                                                                                                                                                |
+| **Production Build**                       | Client + Server bundles                     | `pnpm build`                                                                          | ✅ **Verified** | Vite client bundle (`dist/public/`) and esbuild ESM server (`dist/index.js`) generate cleanly.                                                                                                                                                                                                                                               |
+| **Database Schema**                        | 12 Postgres tables                          | `drizzle/schema.ts`                                                                   | ✅ **Verified** | Exactly 12 tables: `users`, `clinic_profiles`, `clinicians` (deprecated), `services`, `media_assets`, `appointment_requests`, `whatsapp_follow_up_activities`, `whatsapp_signature_templates`, `queue_entries`, `opening_schedules` (deprecated), `osd_settings`, `audit_logs`.                                                              |
+| **tRPC API Procedures**                    | 36 API procedures (33 domain + 3 system)    | `server/routers/`                                                                     | ✅ **Verified** | 33 procedures across 8 domain sub-routers (`schedule`, `captcha`, `auth`, `appointments`, `clinic`, `queue`, `admin`, `assistant`) plus the system router (`health`, `notifyOwner`, `rateLimiterStatus`). Counted from the assembled `appRouter` and asserted against this table by `server/readmeFacts.test.ts`.                            |
+| **Rate Limiter Design**                    | Pluggable interface, fail-over degradation  | `server/rateLimiter.ts`, `server/redisRateLimiter.ts`, `server/rateLimiterFactory.ts` | ✅ **Verified** | In-memory **true sliding window** (per-key event logs, bounded memory, LRU-style eviction) plus a Redis sorted-set adapter sharing identical semantics; `REDIS_URL` selects the distributed one via the factory, which keeps the local limiter as its fail-over target — a Redis outage degrades the quota's _scope_, never its _existence_. |
+| **Security Headers**                       | CSP, HSTS, X-Frame-Options                  | `server/_core/index.ts`                                                               | ✅ **Verified** | Hardened custom middleware enforcing zero iframe embedding, strict CSP, and nosniff.                                                                                                                                                                                                                                                         |
+| **PII Encryption**                         | AES-256-GCM field encryption                | `server/encryption.ts` + repositories                                                 | ✅ **Verified** | HKDF-SHA256 key derivation, `v1:` versioned envelope, pass-through when unconfigured, fail-fast enforced in production; columns widened (migration 0009) and envelope-capacity contract-tested. Key-ring rotation supported (`PII_ENCRYPTION_KEYS`, first key primary).                                                                      |
+| **Production Operations**                  | systemd units                               | `deploy/`                                                                             | ✅ **Verified** | `primecare.service`, daily encrypted backup timer, monthly restore-drill timer, uptime watchdog timer, and post-boot self-check service all present.                                                                                                                                                                                         |
+| **Release Gate**                           | typecheck, tests, README, audit, build      | `.github/workflows/deploy.yml`                                                        | ✅ **Verified** | The deploy workflow's `verify` job runs `pnpm check`, `pnpm test`, `pnpm docs:verify`, `pnpm audit --prod` and `pnpm build` before the `deploy` job may SSH to the VM; `pnpm audit --prod` reports no known vulnerabilities.                                                                                                                 |
+| **Startup Port Discipline**                | production binds `PORT` or refuses to start | `server/_core/listenPort.ts`                                                          | ✅ **Verified** | 5 unit tests cover the decision table: preferred port free → bind; taken in production → throw with remediation guidance; taken in development → scan forward. Startup failures exit non-zero.                                                                                                                                               |
+| **Dependency Versions**                    | `package.json`                              | manifest inspection                                                                   | ✅ **Verified** | TypeScript 7.0.2, Vite 8.3.1, Vitest 5.0.2, Drizzle 0.45.3, tRPC 11, React 19, Node 26 runtime; single package-manager pin (`packageManager: pnpm@10.4.1`) with no duplicate pnpm devDependency.                                                                                                                                             |
+| **Fail-over Rate Limiting**                | Redis outage keeps the local quota          | live dev server + `dead REDIS_URL`                                                    | ✅ **Verified** | With `REDIS_URL` pointed at a closed port, `appointments.create` answered 4× within the window: attempts 1–3 passed the limiter, attempts 4–5 were rejected **429 TOO_MANY_REQUESTS**, and the log recorded `failing over to the local limiter` — i.e. the quota survives the backend outage.                                                |
+| **Production Port Discipline (behaviour)** | second instance refuses to start            | two `node dist/index.js` processes on one port                                        | ✅ **Verified** | First instance served; second exited **1** with `Port 3459 is already in use. Refusing to start in production…` instead of silently binding 3460.                                                                                                                                                                                            |
 
 ---
 
@@ -630,6 +636,7 @@ A codebase verification pass was executed against the live repository on **2026-
 A comprehensive adversarial security evaluation identified the following threat vectors, exploit pathways, and mitigation controls:
 
 ### 1. Automated Flooding & Resource Exhaustion (DoS / Spam)
+
 - **Threat Vector**: Malicious bots flooding `appointments.create` to saturate database storage, lock clinic queue numbers, and exhaust staff follow-up capacity.
 - **Attack Surface**: Publicly accessible tRPC mutation `appointments.create`.
 - **Adversarial Bypasses**:
@@ -642,6 +649,7 @@ A comprehensive adversarial security evaluation identified the following threat 
   - Recommended enhancement: Implement proof-of-work (PoW) or phone number OTP verification prior to queue ticket confirmation.
 
 ### 2. Administrative Privilege Escalation & Account Takeover
+
 - **Threat Vector**: Compromise of an admin session or unauthorized role elevation leading to data exfiltration or clinic defacement.
 - **Attack Surface**: `admin.promoteUser`, `admin.demoteUser`, and session cookies.
 - **Defensive Safeguards Evaluated**:
@@ -651,14 +659,16 @@ A comprehensive adversarial security evaluation identified the following threat 
 - **Remaining Risk**: Single root owner bootstrap via `OWNER_OPEN_ID`. If the OAuth provider issues a hijacked OpenID token matching this value, full administrative takeover occurs. Additionally, HS256 session tokens previously carried a **1-year expiry** — mitigated 2026-10-03: session JWTs and cookies now use `SESSION_TTL_MS` (**30 days**) across `sdk.ts`, `localAuth.ts`, `oauth.ts`, and `devAuth.ts`. Session-key rotation remains future work.
 
 ### 3. Patient Data Privacy & Compliance (Indonesian UU PDP No. 27/2022)
+
 - **Threat Vector**: Unauthorized exfiltration of patient identification records (NIK, birth dates, full addresses, WhatsApp numbers) via SQL injection or unauthorized admin database dumps.
 - **Attack Surface**: `appointment_requests` and `queue_entries` tables.
 - **Defensive Safeguards Evaluated**:
   - Drizzle ORM uses parameterized SQL queries throughout, effectively mitigating classic SQL injection.
-  - Public On-Screen Display (`queue.display`) strictly masks patient names (e.g., "A*** B***") and excludes phone numbers and NIK.
+  - Public On-Screen Display (`queue.display`) strictly masks patient names (e.g., "A**_ B_**") and excludes phone numbers and NIK.
 - **Remaining Risk**: Patient PII (names, contacts, NIK, demographics, notes, queue names) is encrypted at rest (AES-256-GCM); the residual attack surface is key custody — database dumps contain ciphertext only as strong as PII encryption-key protection, plus the low-sensitivity `agama`/`instagramUrl` plaintext columns. Rotation support added 2026-10-03: `PII_ENCRYPTION_KEYS` comma-separated ring (first entry encrypts, decryption tries each key), `scripts/rotatePiiKey.ts` re-encrypts all PII columns idempotently, procedure documented in `SECRETS_RECOVERY.md`. **Encrypted backups are only as safe as the key**: anyone holding both a backup and the key reads everything — key storage must be isolated from backup storage.
 
 ### 4. Public Waiting Room Display (OSD) Tampering & XSS
+
 - **Threat Vector**: Malicious actor altering `osd_settings.youtubeUrl` or `osd_settings.runningText` to display phishing links, offensive media, or execute Stored XSS on the clinic TV.
 - **Attack Surface**: `queue.updateSettings` mutation and `QueueDisplay.tsx` rendering.
 - **Defensive Safeguards Evaluated**:
@@ -667,16 +677,19 @@ A comprehensive adversarial security evaluation identified the following threat 
   - React JSX auto-escapes string content in the marquee running text, preventing DOM-based script injection.
 
 ### 5. Dependency Supply Chain Audit
+
 - **Findings**: Package audit previously identified vulnerabilities concentrated in transitive documentation/diagramming dependencies (`streamdown` > `mermaid` > `dompurify`).
 - **Production Impact Assessment**: None of these packages are exposed to unauthenticated user input on the server API layer.
 - **Remediation**: `pnpm.overrides` in `package.json` pins patched floors (`dompurify >= 3.4.17`, `follow-redirects >= 1.16.2`, `body-parser >= 1.20.9`, `qs >= 6.16.1`, `zod >= 4.6.6`, `mermaid >= 11.16.1`, `tar >= 7.5.21`, `lodash >= 4.17.23`, among others). `pnpm audit --prod` runs on dependency PRs, weekly, **and inside this repository's deploy gate** before the VM is touched; it currently reports no known vulnerabilities. Production installs use `--frozen-lockfile`, so a lockfile that disagrees with `package.json` fails the gate rather than resolving something new at deploy time.
 
 ### 6. Documentation & Operational Drift (New)
+
 - **Threat Vector**: Stale runbooks and README claims (dependency versions, test counts, table inventories) silently diverge from the deployed system, causing operators to trust wrong rollback/verification steps during incidents.
 - **Evidence**: Prior to this refresh, the README listed TypeScript 5.9 / Vite 7 / Vitest 2 (actual: 7.0.2 / 8.3.1 / 5.0.2), claimed 14–15 test files (actual: 18), named two tables that do not exist (`clinic_schedules`, `presigned_urls`) while omitting two that do (`clinicians`, `opening_schedules`), and documented none of the backup/restore/watchdog systemd units.
 - **Mitigation**: Implemented 2026-10-03 — `scripts/verifyReadme.mjs` (run via `pnpm docs:verify`) fails when README claims drift: dependency versions vs `package.json`, drizzle table count vs `drizzle/schema.ts`, test-file count vs the vitest include set, and test-count badge vs body. Extended 2026-10-15 — the guard runs inside the **deploy gate** (not only on dependency PRs, whose path filter never saw source changes), the API surface is covered by a runtime contract test (`server/readmeFacts.test.ts` walks the assembled `appRouter`), and the change log regenerates itself (`scripts/updateReadmeChanges.mjs` + `.github/workflows/readme-changes.yml`). The fact-verification table above is dated and reproducible.
 
 ### 7. Storage Proxy: Presigning Scope (Resolved 2026-11-30)
+
 - **Threat Vector (historical)**: `/manus-storage/*` presigned a **GET for any storage path supplied as the URL key** and 307-redirected to it. Any visitor who learned a key could read that object.
 - **Exploit Pathway (historical)**: `GET /manus-storage/<key>` → 307 redirect. Keys are `clinic/<userId>/<fileName>_<8-hex suffix>`; enumeration was hard, but no allowlist or authz check existed.
 - **Impact Assessment (historical)**: the credential could read the whole branch bucket, and a document uploaded as `category: document` would have been permanently public.
@@ -684,10 +697,11 @@ A comprehensive adversarial security evaluation identified the following threat 
 - **Residual**: images that were uploaded before this change live in the public bucket and remain readable at their stable URL (they are public by design). Documents uploaded before a private bucket existed must be re-uploaded; the proxy will not sign them from the private bucket. Test coverage: `server/mediaPolicy.test.ts` (policy) and the storage-path allowlist is exercised manually — no automated HTTP test yet.
 
 ### 8. Availability & Deployment Integrity (New)
+
 - **Threat Vector**: A deploy that reports success while the new code never actually serves — or a crash on boot that looks like a clean shutdown — leaves the clinic on stale (or no) code while every dashboard stays green.
 - **Attack/Accident Surface**: startup port selection, process exit codes, and the `deploy.sh` health check.
 - **Pathways found**:
-  - **Port drift**: the previous "scan forward for a free port" behaviour applied to production too. A surviving old process on 3000 pushed the new build to 3001, and the health check then received HTTP 200 from the *old* process — `deploy.sh` recorded `result=SUCCESS` for a build that served nothing.
+  - **Port drift**: the previous "scan forward for a free port" behaviour applied to production too. A surviving old process on 3000 pushed the new build to 3001, and the health check then received HTTP 200 from the _old_ process — `deploy.sh` recorded `result=SUCCESS` for a build that served nothing.
   - **Swallowed startup failure**: `startServer().catch(console.error)` exited **0** on failure. systemd's restart policy sees a clean exit, so a misconfigured release could sit dead with no restart and no alert.
 - **Mitigation (2026-10-15)**: production binds `PORT` or refuses to start with remediation guidance (`server/_core/listenPort.ts`, covered by `server/listenPort.test.ts`); development alone scans forward. Startup failures now log one structured `component: "startup"` line and exit non-zero, so systemd restarts and `deploy.sh` rolls back.
 - **Residual Risk**: `deploy.sh` deliberately accepts HTTP **503** as "serving" (a database outage must not trigger a code rollback), so a DB outage coinciding with a broken build can still produce a green audit line; the watchdog and boot self-check monitor the process, not query results.

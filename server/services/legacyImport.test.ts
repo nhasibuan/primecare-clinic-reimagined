@@ -55,6 +55,14 @@ describe("legacy appointment import", () => {
     }
   });
 
+  it("preserves an existing v1: envelope instead of double-encrypting it", () => {
+    const envelope = "v1:3//eh8Vgj8m6pj29:n5NJJvIYRm6IX7qz3dYVPRh0ofUNgEIz4G4=";
+    const result = transformAppointment({ ...apRow, tanggalLahir: envelope });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.tanggalLahir).toBe(envelope);
+  });
+
   it("rejects rather than guesses: unknown status / bad date / no name", () => {
     for (const [row, reason] of [
       [{ ...apRow, status: "pending" }, /unknown status/],

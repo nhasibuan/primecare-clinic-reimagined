@@ -185,6 +185,30 @@ export async function getPublishedScheduleRows(): Promise<
     .orderBy(asc(openingSchedules.id));
 }
 
+/**
+ * Admin view of opening-hours rows, including unpublished ones, with the
+ * service/clinician names resolved for display.
+ */
+export async function getAdminScheduleRows() {
+  const db = requireDb(await getDb());
+  return db
+    .select({
+      id: openingSchedules.id,
+      service: services.name,
+      doctorName: clinicians.name,
+      dayLabel: openingSchedules.dayLabel,
+      startTime: openingSchedules.startTime,
+      endTime: openingSchedules.endTime,
+      notes: openingSchedules.notes,
+      isPublished: openingSchedules.isPublished,
+      updatedAt: openingSchedules.updatedAt,
+    })
+    .from(openingSchedules)
+    .leftJoin(services, eq(openingSchedules.serviceId, services.id))
+    .leftJoin(clinicians, eq(openingSchedules.clinicianId, clinicians.id))
+    .orderBy(asc(services.name), asc(openingSchedules.dayLabel));
+}
+
 /** Resolves a service by its display name (exact match); null when absent. */
 export async function getServiceIdByName(name: string): Promise<number | null> {
   const db = requireDb(await getDb());
