@@ -712,6 +712,7 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `1ecc44c` · 2026-12-01 · feat(ops): allow an explicitly short admin credential with --allow-short
 - `0d37dbc` · 2026-11-30 · fix(ops): write rotated admin hash to the env file production reads
 - `a67f48c` · 2026-11-30 · fix(ui): explain that a service must exist before saving a schedule row
 - `b84ae25` · 2026-11-30 · feat(schedule): admin editor for opening hours; harden legacy import
@@ -719,7 +720,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `9a4ef48` · 2026-11-04 · fix(ops): refuse to deploy when HEAD is not on origin/main
 - `a98a149` · 2026-11-04 · feat(ops): install the systemd unit from the repo during deploy when it changes
 - `4d1c00d` · 2026-11-03 · fix(ops): run the service unprivileged with secrets outside the tree; unblock CI
-- `de183f4` · 2026-11-03 · fix(security): bind loopback and trust only the loopback proxy
 <!-- recent-changes:end -->
 
 ## Contributing
