@@ -182,10 +182,11 @@ export default function QueueAdmin() {
           <div>
             <h1 className="text-2xl font-bold flex items-center gap-2">
               <Tv className="h-6 w-6" />
-              Kontrol Antrian OSD
+              Antrean &amp; tindak lanjut
             </h1>
             <p className="text-sm text-muted-foreground">
-              Kelola antrean pasien yang ditampilkan di layar OSD.
+              Kelola antrean layar OSD dan tindak lanjut permintaan kunjungan
+              (draf WhatsApp, data pasien, status).
             </p>
           </div>
           <div className="flex gap-2">

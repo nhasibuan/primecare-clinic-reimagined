@@ -13,6 +13,7 @@ import { SignJWT, jwtVerify } from "jose";
 import type { User } from "../../drizzle/schema";
 import * as db from "../db";
 import { ENV } from "./env";
+import { sessionTokenCandidates } from "./sessionCandidates";
 import type {
   ExchangeTokenRequest,
   ExchangeTokenResponse,
@@ -268,23 +269,11 @@ class SDKServer {
     //    for preference — a stale plain cookie must not shadow a valid host
     //    cookie (that produced an endless login loop).
     const cookies = this.parseCookies(req.headers.cookie);
-    const candidates: string[] = [];
-    const plainCookie = cookies.get(COOKIE_NAME);
-    const hostCookie = cookies.get(PROD_COOKIE_NAME);
-    if (hostCookie) candidates.push(hostCookie);
-    if (plainCookie) candidates.push(plainCookie);
-
-    // 2. Fallback to the Authorization header (Preview auto-login via
-    //    sessionStorage), used when the browser blocks iframe cookies such as
-    //    Safari ITP, private browsing, or iOS/Android WebView.
-    const authHeader = req.headers.authorization;
-    if (
-      candidates.length === 0 &&
-      typeof authHeader === "string" &&
-      authHeader.startsWith("Bearer ")
-    ) {
-      candidates.push(authHeader.slice(7));
-    }
+    const candidates = sessionTokenCandidates({
+      hostCookie: cookies.get(PROD_COOKIE_NAME) ?? undefined,
+      plainCookie: cookies.get(COOKIE_NAME) ?? undefined,
+      authorization: req.headers.authorization,
+    });
 
     let session: Awaited<ReturnType<SDKServer["verifySession"]>> = null;
     let sessionToken: string | undefined;

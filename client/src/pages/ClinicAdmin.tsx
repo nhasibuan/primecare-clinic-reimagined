@@ -1,14 +1,8 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import DashboardLayout from "@/components/DashboardLayout";
 import { trpc } from "@/lib/trpc";
-import {
-  CheckCircle2,
-  ExternalLink,
-  Loader2,
-  Plus,
-  Save,
-  UploadCloud,
-} from "lucide-react";
+import { DEFAULT_WHATSAPP_SIGNATURE } from "@/const";
+import { ExternalLink, Loader2, Plus, Save, UploadCloud } from "lucide-react";
 import { ChangeEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -28,9 +22,6 @@ const emptyProfile: ProfileForm = {
   whatsappUrl: "https://wa.me/6285215862526",
   instagramUrl: "https://www.instagram.com/klinikberkatinsani/",
 };
-
-const defaultSignature =
-  "Salam hangat,\nTim Klinik Berkat Insani\nKelumpang Hilir, Kotabaru";
 
 const DAY_LABELS = [
   "Senin",
@@ -83,7 +74,9 @@ export default function ClinicAdmin() {
   const [assetCategory, setAssetCategory] = useState<
     "brand" | "service" | "clinician" | "facility" | "document"
   >("service");
-  const [signatureTemplate, setSignatureTemplate] = useState(defaultSignature);
+  const [signatureTemplate, setSignatureTemplate] = useState(
+    DEFAULT_WHATSAPP_SIGNATURE
+  );
 
   useEffect(() => {
     if (data?.profile) {

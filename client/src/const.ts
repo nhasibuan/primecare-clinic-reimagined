@@ -2,6 +2,10 @@ import { OAUTH_STATE_COOKIE, encodeOAuthState } from "@shared/const";
 
 export { COOKIE_NAME } from "@shared/const";
 
+/** Default WhatsApp signature used when the clinic has not saved one yet. */
+export const DEFAULT_WHATSAPP_SIGNATURE =
+  "Salam hangat,\nTim Klinik Berkat Insani\nKelumpang Hilir, Kotabaru";
+
 // Start the Manus OAuth login. Call this from an event handler or effect at the
 // moment you want to navigate, e.g. `onClick={() => startLogin()}`.
 //

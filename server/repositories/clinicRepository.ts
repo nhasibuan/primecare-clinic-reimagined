@@ -299,6 +299,16 @@ export async function upsertOpeningSchedule(input: {
   });
 }
 
+export async function getWhatsAppSignatureTemplate(): Promise<string> {
+  const db = await getDb();
+  if (!db) return "";
+  const [template] = await db
+    .select({ content: whatsappSignatureTemplates.content })
+    .from(whatsappSignatureTemplates)
+    .limit(1);
+  return template?.content ?? "";
+}
+
 export async function saveWhatsAppSignatureTemplate(
   content: string,
   updatedBy: number

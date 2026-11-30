@@ -5,7 +5,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { FileText, Copy, Check, Loader2 } from "lucide-react";
+import { FileText, Copy, Check } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -98,7 +98,6 @@ export default function AllAppointmentsReportDialog({
   totals,
   onOpenChange,
 }: AllAppointmentsReportDialogProps) {
-  const [copied, setCopied] = useState(false);
   const [copiedFormat, setCopiedFormat] = useState<"text" | "html" | null>(
     null
   );

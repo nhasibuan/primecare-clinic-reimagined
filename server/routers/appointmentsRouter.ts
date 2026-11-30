@@ -18,6 +18,7 @@ import {
 } from "../repositories/appointmentRepository";
 import {
   getCaptchaEnabled,
+  getWhatsAppSignatureTemplate,
   saveWhatsAppSignatureTemplate,
 } from "../repositories/clinicRepository";
 import {
@@ -182,6 +183,11 @@ export const appointmentsRouter = router({
     .mutation(({ ctx, input }) =>
       createWhatsAppFollowUpActivity({ ...input, recordedBy: ctx.user.id })
     ),
+
+  /** Admin: current WhatsApp signature template (dialog default only). */
+  signatureTemplate: adminProcedure.query(async () => ({
+    content: await getWhatsAppSignatureTemplate(),
+  })),
 
   /** Admin: update the WhatsApp message signature template. */
   updateSignatureTemplate: adminProcedure

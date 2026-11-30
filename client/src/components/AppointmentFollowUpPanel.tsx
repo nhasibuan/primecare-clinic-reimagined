@@ -1,5 +1,6 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
+import { DEFAULT_WHATSAPP_SIGNATURE } from "@/const";
 import {
   CheckCircle2,
   Eye,
@@ -11,7 +12,7 @@ import {
   SlidersHorizontal,
   User,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import { toast } from "sonner";
 import AllAppointmentsReportDialog from "./AllAppointmentsReportDialog";
 import PatientDataDialog from "./PatientDataDialog";
@@ -20,8 +21,9 @@ import WhatsAppFollowUpDialog from "./WhatsAppFollowUpDialog";
 
 type FollowUpActivityStatusFilter = "all" | "draft_copied" | "whatsapp_opened";
 
-const DEFAULT_SIGNATURE =
-  "Salam hangat,\nTim Klinik Berkat Insani\nKelumpang Hilir, Kotabaru";
+type AppointmentReportList = ComponentProps<
+  typeof AllAppointmentsReportDialog
+>["requests"];
 
 function getInitialActivityStatusFilter(): FollowUpActivityStatusFilter {
   const value = new URLSearchParams(window.location.search).get(
@@ -45,9 +47,10 @@ export default function AppointmentFollowUpPanel() {
   const isAdmin = user?.role === "admin";
   const utils = trpc.useUtils();
 
-  const { data: clinicContent } = trpc.clinic.adminContent.useQuery(undefined, {
-    enabled: isAdmin,
-  });
+  const { data: signature } = trpc.appointments.signatureTemplate.useQuery(
+    undefined,
+    { enabled: isAdmin }
+  );
   const { data: appointmentRequests, isLoading: appointmentRequestsLoading } =
     trpc.appointments.list.useQuery(undefined, { enabled: isAdmin });
 
@@ -58,7 +61,9 @@ export default function AppointmentFollowUpPanel() {
     service: string;
     preferredDate: string;
   } | null>(null);
-  const [signatureTemplate, setSignatureTemplate] = useState(DEFAULT_SIGNATURE);
+  const [signatureTemplate, setSignatureTemplate] = useState(
+    DEFAULT_WHATSAPP_SIGNATURE
+  );
   const [activityStatusFilter, setActivityStatusFilter] =
     useState<FollowUpActivityStatusFilter>(getInitialActivityStatusFilter);
   const [activityStartDate, setActivityStartDate] = useState(
@@ -96,7 +101,9 @@ export default function AppointmentFollowUpPanel() {
       instagramUrl?: string;
     };
   } | null>(null);
-  const [allReportDialog, setAllReportDialog] = useState<any[]>([]);
+  const [allReportDialog, setAllReportDialog] = useState<AppointmentReportList>(
+    []
+  );
 
   const activityDateRangeInvalid = Boolean(
     activityStartDate && activityEndDate && activityStartDate > activityEndDate
@@ -121,10 +128,24 @@ export default function AppointmentFollowUpPanel() {
     );
 
   useEffect(() => {
-    if (clinicContent?.signatureTemplate?.content) {
-      setSignatureTemplate(clinicContent.signatureTemplate.content);
-    }
-  }, [clinicContent?.signatureTemplate?.content]);
+    if (signature?.content) setSignatureTemplate(signature.content);
+  }, [signature?.content]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (activityStatusFilter === "all") params.delete("activityStatus");
+    else params.set("activityStatus", activityStatusFilter);
+    if (activityStartDate) params.set("activityStart", activityStartDate);
+    else params.delete("activityStart");
+    if (activityEndDate) params.set("activityEnd", activityEndDate);
+    else params.delete("activityEnd");
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${query ? `?${query}` : ""}`
+    );
+  }, [activityEndDate, activityStartDate, activityStatusFilter]);
 
   useEffect(() => {
     const followUpId = Number(
@@ -166,15 +187,6 @@ export default function AppointmentFollowUpPanel() {
       utils.queue.list.invalidate();
     },
     onError: err => toast.error(err.message),
-  });
-
-  const updatePatientData = trpc.appointments.updatePatientData.useMutation({
-    onSuccess: async () => {
-      await utils.appointments.list.invalidate();
-      toast.success("Data pasien tersimpan.");
-      setPatientDataDialog(null);
-    },
-    onError: error => toast.error(error.message),
   });
 
   const recordFollowUpActivity =
@@ -550,12 +562,10 @@ export default function AppointmentFollowUpPanel() {
           requests={allReportDialog}
           totals={{
             total: allReportDialog.length,
-            new: allReportDialog.filter((r: any) => r.status === "new").length,
-            contacted: allReportDialog.filter(
-              (r: any) => r.status === "contacted"
-            ).length,
-            closed: allReportDialog.filter((r: any) => r.status === "closed")
+            new: allReportDialog.filter(r => r.status === "new").length,
+            contacted: allReportDialog.filter(r => r.status === "contacted")
               .length,
+            closed: allReportDialog.filter(r => r.status === "closed").length,
             updatedToday: 0,
           }}
           onOpenChange={open => {
