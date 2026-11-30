@@ -712,6 +712,7 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `b84ae25` · 2026-11-30 · feat(schedule): admin editor for opening hours; harden legacy import
 - `a169b23` · 2026-11-30 · feat!: cut over to Neon Postgres + S3 and close the storage/audit gaps
 - `9a4ef48` · 2026-11-04 · fix(ops): refuse to deploy when HEAD is not on origin/main
 - `a98a149` · 2026-11-04 · feat(ops): install the systemd unit from the repo during deploy when it changes
@@ -719,7 +720,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `de183f4` · 2026-11-03 · fix(security): bind loopback and trust only the loopback proxy
 - `2142d18` · 2026-11-03 · fix(audit): stop logging patient names, and audit the remaining admin mutations
 - `c62b34b` · 2026-10-17 · docs: record 2026-10-17 fact re-verification and storage-proxy residual risk
-- `1620f39` · 2026-10-15 · ci(docs): automate the README change log and enforce it at release time
 <!-- recent-changes:end -->
 
 ## Contributing
