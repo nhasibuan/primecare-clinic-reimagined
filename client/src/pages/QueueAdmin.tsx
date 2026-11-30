@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
+import AppointmentFollowUpPanel from "@/components/AppointmentFollowUpPanel";
 
 export default function QueueAdmin() {
   const { user, loading } = useAuth();
@@ -432,6 +433,8 @@ export default function QueueAdmin() {
             </Button>
           </CardContent>
         </Card>
+
+        <AppointmentFollowUpPanel />
       </div>
     </DashboardLayout>
   );

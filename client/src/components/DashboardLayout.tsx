@@ -38,7 +38,7 @@ const menuItems = [
   { icon: LayoutDashboard, label: "Klinik CMS", path: "/admin" },
   { icon: Users, label: "Pengguna & akses", path: "/admin/users" },
   { icon: ShieldCheck, label: "Keamanan CAPTCHA", path: "/admin/captcha" },
-  { icon: Tv, label: "Antrian OSD", path: "/admin/osd" },
+  { icon: Tv, label: "Antrian & tindak lanjut", path: "/admin/osd" },
 ];
 
 const SIDEBAR_WIDTH_KEY = "sidebar-width";
