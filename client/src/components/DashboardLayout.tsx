@@ -27,6 +27,7 @@ import {
   PanelLeft,
   ShieldCheck,
   Tv,
+  Users,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
@@ -35,6 +36,7 @@ import { Button } from "./ui/button";
 
 const menuItems = [
   { icon: LayoutDashboard, label: "Klinik CMS", path: "/admin" },
+  { icon: Users, label: "Pengguna & akses", path: "/admin/users" },
   { icon: ShieldCheck, label: "Keamanan CAPTCHA", path: "/admin/captcha" },
   { icon: Tv, label: "Antrian OSD", path: "/admin/osd" },
 ];

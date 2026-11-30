@@ -36,7 +36,7 @@ const SCRYPT_KEYLEN = 64;
 const SCRYPT_MAXMEM = 128 * 1024 * 1024;
 
 export const LOCAL_ADMIN_OPEN_ID = "local-admin";
-export const LOCAL_ADMIN_NAME = "Clinic Owner";
+export const LOCAL_ADMIN_NAME = "Norman";
 
 /** Sliding window: 5 attempts per minute per client IP. */
 export const loginRateLimiter = createRateLimiter(

@@ -3,6 +3,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
 import ClinicAdmin from "@/pages/ClinicAdmin";
 import CaptchaAdmin from "@/pages/CaptchaAdmin";
+import UsersAdmin from "@/pages/UsersAdmin";
 import QueueDisplay from "@/pages/QueueDisplay";
 import QueueAdmin from "@/pages/QueueAdmin";
 import { Route, Switch } from "wouter";
@@ -19,6 +20,7 @@ function Router() {
       <Route path={"/osd"} component={QueueDisplay} />
       <Route path={"/login"} component={Login} />
       <Route path={"/admin"} component={ClinicAdmin} />
+      <Route path={"/admin/users"} component={UsersAdmin} />
       <Route path={"/admin/captcha"} component={CaptchaAdmin} />
       <Route path={"/admin/osd"} component={QueueAdmin} />
       <Route path={"/404"} component={NotFound} />
