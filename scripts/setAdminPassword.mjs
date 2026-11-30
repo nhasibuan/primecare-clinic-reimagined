@@ -58,16 +58,20 @@ if (username !== null && username.length < 4)
 
 // ── Paths ───────────────────────────────────────────────────────────────────
 const repoRoot = new URL("..", import.meta.url).pathname.replace(/\/$/, "");
-const envPath = `${repoRoot}/.env`;
+const repoEnvPath = `${repoRoot}/.env`;
+// Production loads this file via systemd (see deploy/primecare.service), not the
+// repo .env. Updating only .env would rotate a credential the login never reads.
+const prodEnvPath = "/root/secrets/primecare.env";
+const envPaths = [repoEnvPath, prodEnvPath].filter(p => existsSync(p));
 const secretsDir = "/root/secrets";
 const vaultPath = `${secretsDir}/primecare-secrets.asc`;
 const passFile = `${secretsDir}/master-passphrase.txt`;
 
-if (!existsSync(envPath)) fail(`.env not found at ${envPath}`);
+if (envPaths.length === 0) fail(`no env file found (${repoEnvPath}, ${prodEnvPath})`);
 const haveVault = existsSync(vaultPath) && existsSync(passFile);
 if (!haveVault) {
   console.error(
-    "[warn] vault not found — updating .env only; recovery copy will be stale"
+    "[warn] vault not found — updating env only; recovery copy will be stale"
   );
 }
 
@@ -94,32 +98,34 @@ const encoded = [
   hash.toString("base64"),
 ].join("$");
 
-// ── Update .env ─────────────────────────────────────────────────────────────
-let envContent = readFileSync(envPath, "utf8");
-if (username !== null) {
-  if (/^ADMIN_USERNAME=/m.test(envContent)) {
+// ── Update every env file the runtime reads ─────────────────────────────────
+for (const envPath of envPaths) {
+  let envContent = readFileSync(envPath, "utf8");
+  if (username !== null) {
+    if (/^ADMIN_USERNAME=/m.test(envContent)) {
+      envContent = envContent.replace(
+        /^ADMIN_USERNAME=.*$/m,
+        `ADMIN_USERNAME="${username}"`
+      );
+    } else {
+      envContent += `\nADMIN_USERNAME="${username}"\n`;
+    }
+  }
+  if (/^ADMIN_PASSWORD_HASH=/m.test(envContent)) {
     envContent = envContent.replace(
-      /^ADMIN_USERNAME=.*$/m,
-      `ADMIN_USERNAME="${username}"`
+      /^ADMIN_PASSWORD_HASH=.*$/m,
+      `ADMIN_PASSWORD_HASH="${encoded}"`
     );
   } else {
-    envContent += `\nADMIN_USERNAME="${username}"\n`;
+    envContent += `\nADMIN_PASSWORD_HASH="${encoded}"\n`;
   }
-}
-if (/^ADMIN_PASSWORD_HASH=/m.test(envContent)) {
-  envContent = envContent.replace(
-    /^ADMIN_PASSWORD_HASH=.*$/m,
-    `ADMIN_PASSWORD_HASH="${encoded}"`
+  writeFileSync(envPath, envContent, { mode: 0o600 });
+  console.log(
+    `[ok] ${envPath} updated (ADMIN_PASSWORD_HASH` +
+      (username ? " + ADMIN_USERNAME" : "") +
+      ")"
   );
-} else {
-  envContent += `\nADMIN_PASSWORD_HASH="${encoded}"\n`;
 }
-writeFileSync(envPath, envContent, { mode: 0o600 });
-console.log(
-  "[ok] .env updated (ADMIN_PASSWORD_HASH" +
-    (username ? " + ADMIN_USERNAME" : "") +
-    ")"
-);
 
 // ── Refresh vault (AES-256-CBC + HMAC, GPG binary container) ────────────────
 // The vault was created by `gpg -c` with iterated SHA-512 S2K; without pinentry
