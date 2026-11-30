@@ -14,7 +14,7 @@ import { randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import type { Request, Response } from "express";
 import { z } from "zod";
-import { SESSION_TTL_MS } from "@shared/const";
+import { SESSION_TTL_MS, COOKIE_NAME, PROD_COOKIE_NAME } from "@shared/const";
 import { getClientIp } from "./appointmentRequest";
 import { ENV } from "./_core/env";
 import { getSessionCookieName, getSessionCookieOptions } from "./_core/cookies";
@@ -228,6 +228,15 @@ export async function handleLocalLogin(
     ...getSessionCookieOptions(req),
     maxAge: SESSION_TTL_MS,
   });
+
+  // Drop the other cookie name. A browser that logged in before the __Host-
+  // deploy still carries the plain name; if it goes stale it used to shadow a
+  // fresh session and bounce the user back to /login.
+  const staleCookie =
+    getSessionCookieName() === PROD_COOKIE_NAME
+      ? COOKIE_NAME
+      : PROD_COOKIE_NAME;
+  res.clearCookie(staleCookie, { path: "/" });
 
   const admin = await getUserByOpenId(LOCAL_ADMIN_OPEN_ID);
   await recordAuditLog({

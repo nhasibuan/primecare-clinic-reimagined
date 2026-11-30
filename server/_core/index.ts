@@ -11,6 +11,7 @@ import { registerStorageProxy } from "./storageProxy";
 import { handleLocalLogin } from "../localAuth";
 import { recordAuditLog } from "../auditLog";
 import { getClientIp } from "../appointmentRequest";
+import { COOKIE_NAME, PROD_COOKIE_NAME } from "@shared/const";
 import { getSessionCookieName, getSessionCookieOptions } from "./cookies";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
@@ -100,7 +101,16 @@ async function startServer() {
   app.post("/api/auth/login", handleLocalLogin);
   app.post("/api/auth/logout", (req, res) => {
     const cookieOptions = getSessionCookieOptions(req);
-    res.clearCookie(getSessionCookieName(), { ...cookieOptions, maxAge: -1 });
+    const current = getSessionCookieName();
+    // Clear both names: a stale cookie under the other name would otherwise
+    // survive logout and shadow the next login attempt.
+    res.clearCookie(current, { ...cookieOptions, maxAge: -1 });
+    res.clearCookie(
+      current === PROD_COOKIE_NAME ? COOKIE_NAME : PROD_COOKIE_NAME,
+      {
+        path: "/",
+      }
+    );
     void recordAuditLog({
       actorId: null,
       action: "auth.logout",
@@ -177,7 +187,9 @@ async function startServer() {
     process.env.NODE_ENV === "production" ? "127.0.0.1" : undefined;
 
   server.listen(port, listenHost, () => {
-    console.log(`Server running on http://${listenHost ?? "localhost"}:${port}/`);
+    console.log(
+      `Server running on http://${listenHost ?? "localhost"}:${port}/`
+    );
   });
 }
 

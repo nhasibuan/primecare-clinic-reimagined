@@ -262,25 +262,39 @@ class SDKServer {
   }
 
   async authenticateRequest(req: Request): Promise<AuthenticatedUser> {
-    // 1. Prefer the session cookie (regular OAuth login).
+    // 1. Collect cookie candidates. Production uses the `__Host-` prefixed
+    //    name, development the plain one; both are tried because a browser can
+    //    still carry the other name from an older deploy. Order matters only
+    //    for preference — a stale plain cookie must not shadow a valid host
+    //    cookie (that produced an endless login loop).
     const cookies = this.parseCookies(req.headers.cookie);
-    // Match either cookie name: production uses the __Host- prefixed name
-    // (see getSessionCookieOptions), dev keeps the plain name. Trying both
-    // keeps sessions valid across a dev↔prod restart of the same origin.
-    let sessionToken =
-      cookies.get(COOKIE_NAME) ?? cookies.get(PROD_COOKIE_NAME);
+    const candidates: string[] = [];
+    const plainCookie = cookies.get(COOKIE_NAME);
+    const hostCookie = cookies.get(PROD_COOKIE_NAME);
+    if (hostCookie) candidates.push(hostCookie);
+    if (plainCookie) candidates.push(plainCookie);
 
     // 2. Fallback to the Authorization header (Preview auto-login via
     //    sessionStorage), used when the browser blocks iframe cookies such as
     //    Safari ITP, private browsing, or iOS/Android WebView.
-    if (!sessionToken) {
-      const authHeader = req.headers.authorization;
-      if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
-        sessionToken = authHeader.slice(7);
-      }
+    const authHeader = req.headers.authorization;
+    if (
+      candidates.length === 0 &&
+      typeof authHeader === "string" &&
+      authHeader.startsWith("Bearer ")
+    ) {
+      candidates.push(authHeader.slice(7));
     }
 
-    const session = await this.verifySession(sessionToken);
+    let session: Awaited<ReturnType<SDKServer["verifySession"]>> = null;
+    let sessionToken: string | undefined;
+    for (const candidate of candidates) {
+      session = await this.verifySession(candidate);
+      if (session) {
+        sessionToken = candidate;
+        break;
+      }
+    }
 
     if (!session) {
       throw ForbiddenError("Invalid session cookie");
