@@ -712,6 +712,7 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `655a19d` · 2026-12-01 · refactor(ui): move user management to its own sidebar page; rename owner
 - `83f2256` · 2026-12-01 · fix(auth): stale plain cookie no longer shadows the \_\_Host- session
 - `1ecc44c` · 2026-12-01 · feat(ops): allow an explicitly short admin credential with --allow-short
 - `0d37dbc` · 2026-11-30 · fix(ops): write rotated admin hash to the env file production reads
@@ -719,7 +720,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `b84ae25` · 2026-11-30 · feat(schedule): admin editor for opening hours; harden legacy import
 - `a169b23` · 2026-11-30 · feat!: cut over to Neon Postgres + S3 and close the storage/audit gaps
 - `9a4ef48` · 2026-11-04 · fix(ops): refuse to deploy when HEAD is not on origin/main
-- `a98a149` · 2026-11-04 · feat(ops): install the systemd unit from the repo during deploy when it changes
 <!-- recent-changes:end -->
 
 ## Contributing
