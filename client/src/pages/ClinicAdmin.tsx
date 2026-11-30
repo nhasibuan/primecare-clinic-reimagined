@@ -1134,6 +1134,13 @@ export default function ClinicAdmin() {
                 dipakai situs publik. Selama tabel kosong, situs memakai jadwal
                 statis bawaan.
               </p>
+              {(!data?.services || data.services.length === 0) && (
+                <p className="mt-3 rounded-xl bg-[#fff7e6] px-4 py-3 text-xs font-semibold leading-5 text-[#8a5a00]">
+                  Belum ada layanan di CMS. Tambahkan layanan pada kartu “Tambah
+                  kartu layanan” di atas dulu — jadwal hanya bisa disimpan untuk
+                  layanan yang sudah ada.
+                </p>
+              )}
               <div className="mt-6 grid gap-8 lg:grid-cols-[1.05fr_.95fr]">
                 <div className="grid gap-4">
                   <label className="grid gap-1 text-xs font-bold text-[#395568]">
