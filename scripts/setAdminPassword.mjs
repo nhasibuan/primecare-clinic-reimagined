@@ -40,8 +40,10 @@ const args = argv.slice(2);
 let password = null;
 let username = null;
 let generate = false;
+let allowShort = false;
 for (let i = 0; i < args.length; i++) {
   if (args[i] === "--generate") generate = true;
+  else if (args[i] === "--allow-short") allowShort = true;
   else if (args[i] === "--username")
     username = args[++i] ?? fail("--username requires a value");
   else password = args[i];
@@ -86,7 +88,13 @@ if (generate) {
 }
 
 // ── Hash ────────────────────────────────────────────────────────────────────
-if (password.length < 12) fail("password must be at least 12 characters");
+const minLength = allowShort ? 6 : 12;
+if (password.length < minLength) {
+  fail(
+    `password must be at least ${minLength} characters` +
+      (allowShort ? "" : " (use --allow-short only for a deliberate weak test credential)")
+  );
+}
 const salt = randomBytes(16);
 const hash = await scrypt(password, salt, keylen, { N, r, p, maxmem });
 const encoded = [
