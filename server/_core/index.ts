@@ -56,8 +56,8 @@ async function startServer() {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://*.manus.space https://i.imgur.com https://*.imgur.com https://*.iili.io",
     "font-src 'self'",
-    "connect-src 'self' https://*.manus.space",
-    "frame-src https://www.youtube.com",
+    "connect-src 'self' https://*.manus.space https://challenges.cloudflare.com",
+    "frame-src https://www.youtube.com https://challenges.cloudflare.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -65,9 +65,12 @@ async function startServer() {
   // Vite HMR injects inline scripts; production keeps strict self-only policy.
   const cspDev = [
     ...cspBase,
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com",
   ].join("; ");
-  const cspProd = [...cspBase, "script-src 'self'"].join("; ");
+  const cspProd = [
+    ...cspBase,
+    "script-src 'self' https://challenges.cloudflare.com",
+  ].join("; ");
 
   app.use((_req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");

@@ -3,7 +3,7 @@
  *
  * Implements Indonesian UU PDP No. 27/2022 compliance hardening by encrypting
  * sensitive fields (NIK, phone numbers, addresses) at the application layer
- * before they reach MySQL — protecting data even if the database is exfiltrated.
+ * before they reach Postgres — protecting data even if the database is exfiltrated.
  *
  * Architecture:
  *   - Key: 256-bit derived from the PII key ring via HKDF-SHA256

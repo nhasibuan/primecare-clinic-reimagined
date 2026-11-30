@@ -20,11 +20,18 @@ import {
 } from "../repositories/clinicRepository";
 import { getClientIp } from "../appointmentRequest";
 import { recordAuditLog } from "../auditLog";
+import { MediaPolicyError, assertMediaUploadAllowed } from "../mediaPolicy";
 import { createRateLimiter } from "../rateLimiterFactory";
-import { storagePut } from "../storage";
+import { saveScheduleEntry } from "../services/scheduleService";
+import { isPrivateBucketConfigured, storagePut } from "../storage";
 import { normalizeAssetFileName, decodeMediaUpload } from "../utils/mediaUtils";
 import { adminProcedure, publicProcedure, router } from "../_core/trpc";
-import { profileInput, serviceInput, uploadMediaInput } from "../schemas";
+import {
+  profileInput,
+  scheduleEntryInput,
+  serviceInput,
+  uploadMediaInput,
+} from "../schemas";
 
 /**
  * Per-user upload rate limiter: max 20 uploads per 5-minute window.
@@ -94,11 +101,37 @@ export const clinicRouter = router({
     }),
 
   /**
+   * Admin: create or update an opening-hours row.
+   *
+   * The service must already exist in the CMS (services table); the doctor is
+   * created on first use. The row is published immediately, so the public
+   * schedule reflects the change on the next query — no redeploy.
+   */
+  saveSchedule: adminProcedure
+    .input(scheduleEntryInput)
+    .mutation(async ({ ctx, input }) => {
+      const result = await saveScheduleEntry(input);
+      await recordAuditLog({
+        actorId: ctx.user.id,
+        action: "clinic.saveSchedule",
+        entityType: "opening_schedule",
+        entityId: result.id,
+        detail: `${input.service} ${input.dayLabel} ${input.startTime}-${input.endTime}`,
+        ipAddress: getClientIp(ctx.req),
+      });
+      return result;
+    }),
+
+  /**
    * Admin: upload a media asset (image or PDF).
    *
    * The client sends the file as a base64-encoded string to avoid
    * multipart form handling.  A separate body-size limit is set in
    * `server/_core/index.ts` for this specific tRPC path.
+   *
+   * Visibility follows the category (`server/mediaPolicy.ts`): documents are
+   * refused unless a private bucket is configured, so patient scans can never
+   * land in the public-read bucket.
    */
   uploadMedia: adminProcedure
     .input(uploadMediaInput)
@@ -110,12 +143,29 @@ export const clinicRouter = router({
         });
       }
 
+      let visibility: ReturnType<typeof assertMediaUploadAllowed>;
+      try {
+        visibility = assertMediaUploadAllowed(
+          input.category,
+          isPrivateBucketConfigured()
+        );
+      } catch (error) {
+        if (error instanceof MediaPolicyError) {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: error.message,
+          });
+        }
+        throw error;
+      }
+
       const buffer = decodeMediaUpload(input);
       const fileName = normalizeAssetFileName(input.fileName);
       const stored = await storagePut(
         `clinic/${ctx.user.id}/${fileName}`,
         buffer,
-        input.mimeType
+        input.mimeType,
+        visibility
       );
 
       const asset = await createMediaAsset({

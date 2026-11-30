@@ -48,7 +48,7 @@ export async function upsertUser(user: InsertUser): Promise<void> {
   await db
     .insert(users)
     .values(values)
-    .onDuplicateKeyUpdate({ set: updateSet });
+    .onConflictDoUpdate({ target: users.openId, set: updateSet as Partial<InsertUser> });
 }
 
 export async function getUserByOpenId(openId: string) {

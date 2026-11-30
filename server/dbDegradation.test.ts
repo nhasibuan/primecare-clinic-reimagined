@@ -4,11 +4,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // We'll test the observable behavior: what happens when DATABASE_URL is missing,
 // and what getPublicClinicContent returns when the DB is unavailable.
 
-// Mock drizzle to control connection behavior
+// Mock drizzle + pg to control connection behavior without touching the network
 const drizzleMock = vi.hoisted(() => vi.fn());
+const poolMock = vi.hoisted(() =>
+  vi.fn(function () {
+    return { on: vi.fn(), end: vi.fn() };
+  })
+);
 
-vi.mock("drizzle-orm/mysql2", () => ({
+vi.mock("drizzle-orm/node-postgres", () => ({
   drizzle: drizzleMock,
+}));
+
+vi.mock("pg", () => ({
+  Pool: poolMock,
 }));
 
 // Mock the schema to avoid import issues
@@ -39,6 +48,7 @@ describe("getDb behavior", () => {
 
   beforeEach(() => {
     drizzleMock.mockReset();
+    poolMock.mockClear();
     // Reset the module-level _db by re-importing
     vi.resetModules();
   });
@@ -59,18 +69,21 @@ describe("getDb behavior", () => {
   });
 
   it("attempts connection when DATABASE_URL is set", async () => {
-    process.env.DATABASE_URL = "mysql://user:pass@localhost:3306/test";
+    process.env.DATABASE_URL = "postgresql://test:test@localhost:5432/test";
     drizzleMock.mockReturnValue({ select: vi.fn() });
     const { getDb } = await import("./db");
     const db = await getDb();
     expect(db).not.toBeNull();
-    expect(drizzleMock).toHaveBeenCalledWith(
-      "mysql://user:pass@localhost:3306/test"
+    expect(poolMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        connectionString: "postgresql://test:test@localhost:5432/test",
+      })
     );
+    expect(drizzleMock).toHaveBeenCalledTimes(1);
   });
 
   it("returns null when drizzle constructor throws", async () => {
-    process.env.DATABASE_URL = "mysql://bad:connection@localhost:3306/test";
+    process.env.DATABASE_URL = "postgresql://test:test@localhost:5432/test";
     drizzleMock.mockImplementation(() => {
       throw new Error("Connection refused");
     });

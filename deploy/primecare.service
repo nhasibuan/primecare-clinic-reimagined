@@ -5,11 +5,11 @@
 #   sudo systemctl enable --now primecare
 #
 # NODE_ENV=production makes startup fail-fast on missing
-# OAUTH_SERVER_URL / OWNER_OPEN_ID / BUILT_IN_FORGE_API_URL.
+# DATABASE_URL / JWT_SECRET / PII_ENCRYPTION_KEY / auth configuration.
 
 [Unit]
 Description=PrimeCare Clinic server (production)
-After=network-online.target mysql.service
+After=network-online.target
 Wants=network-online.target
 
 [Service]

@@ -43,7 +43,7 @@ type PiiField = (typeof PII_FIELDS)[number];
 type PiiRecord = Record<PiiField, string | null | undefined>;
 
 /** Encrypts sensitive patient fields before database write. */
-function encryptAppointmentPii<T extends Partial<PiiRecord>>(data: T): T {
+export function encryptAppointmentPii<T extends Partial<PiiRecord>>(data: T): T {
   const pii: Partial<PiiRecord> = {};
   for (const field of PII_FIELDS) {
     if (field in data) pii[field] = data[field] as string | null | undefined;
@@ -68,8 +68,11 @@ export async function createAppointmentRequest(input: AppointmentRequestInput) {
     preferredTime: input.preferredTime ?? null,
     consentedAt: new Date(),
   });
-  const inserted = await db.insert(appointmentRequests).values(safeInput);
-  return { id: Number(inserted[0].insertId) };
+  const [inserted] = await db
+    .insert(appointmentRequests)
+    .values(safeInput)
+    .returning({ id: appointmentRequests.id });
+  return { id: inserted.id };
 }
 
 export async function getAppointmentRequests() {
@@ -134,12 +137,10 @@ export async function createWhatsAppFollowUpActivity(
     .where(eq(appointmentRequests.id, input.appointmentRequestId))
     .limit(1);
   if (!request) throw new Error("Permintaan kunjungan tidak ditemukan.");
-  const inserted = await db.insert(whatsappFollowUpActivities).values(input);
   const [activity] = await db
-    .select()
-    .from(whatsappFollowUpActivities)
-    .where(eq(whatsappFollowUpActivities.id, Number(inserted[0].insertId)))
-    .limit(1);
+    .insert(whatsappFollowUpActivities)
+    .values(input)
+    .returning();
   if (!activity)
     throw new Error("Gagal merekam aktivitas tindak lanjut WhatsApp.");
   return activity;

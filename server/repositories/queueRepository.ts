@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { queueEntries, osdSettings } from "../../drizzle/schema";
 import { getDb, requireDb } from "../db";
 import { decryptPii, encryptPii } from "../encryption";
@@ -66,34 +66,46 @@ export async function addQueueEntry(input: {
   const db = requireDb(await getDb());
   const today = getTodayDateString();
 
-  if (input.appointmentRequestId) {
-    const [existing] = await db
-      .select({ id: queueEntries.id, queueNumber: queueEntries.queueNumber })
-      .from(queueEntries)
-      .where(eq(queueEntries.appointmentRequestId, input.appointmentRequestId))
-      .limit(1);
-    if (existing) {
-      return { queueNumber: existing.queueNumber, duplicate: true };
-    }
-  }
+  // Numbering is serialized per day with a transaction-scoped advisory lock.
+  // Without it, two admins adding a patient at the same time read the same
+  // MAX(queueNumber) and issue the same number to two people. The lock is
+  // released automatically when the transaction ends (commit or rollback).
+  return db.transaction(async tx => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`queue:${today}`}))`
+    );
 
-  const [last] = await db
-    .select({ queueNumber: queueEntries.queueNumber })
-    .from(queueEntries)
-    .where(eq(queueEntries.queueDate, today))
-    .orderBy(desc(queueEntries.queueNumber))
-    .limit(1);
-  const nextNumber = (last?.queueNumber ?? 0) + 1;
-  await db.insert(queueEntries).values({
-    queueNumber: nextNumber,
-    patientName: encryptPii(input.patientName) ?? input.patientName,
-    poli: input.poli,
-    doctorName: input.doctorName,
-    appointmentRequestId: input.appointmentRequestId ?? null,
-    status: "waiting",
-    queueDate: today,
+    if (input.appointmentRequestId) {
+      const [existing] = await tx
+        .select({ id: queueEntries.id, queueNumber: queueEntries.queueNumber })
+        .from(queueEntries)
+        .where(
+          eq(queueEntries.appointmentRequestId, input.appointmentRequestId)
+        )
+        .limit(1);
+      if (existing) {
+        return { queueNumber: existing.queueNumber, duplicate: true };
+      }
+    }
+
+    const [last] = await tx
+      .select({ queueNumber: queueEntries.queueNumber })
+      .from(queueEntries)
+      .where(eq(queueEntries.queueDate, today))
+      .orderBy(desc(queueEntries.queueNumber))
+      .limit(1);
+    const nextNumber = (last?.queueNumber ?? 0) + 1;
+    await tx.insert(queueEntries).values({
+      queueNumber: nextNumber,
+      patientName: encryptPii(input.patientName) ?? input.patientName,
+      poli: input.poli,
+      doctorName: input.doctorName,
+      appointmentRequestId: input.appointmentRequestId ?? null,
+      status: "waiting",
+      queueDate: today,
+    });
+    return { queueNumber: nextNumber, duplicate: false };
   });
-  return { queueNumber: nextNumber, duplicate: false };
 }
 
 export async function callQueueEntry(id: number) {

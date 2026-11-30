@@ -26,7 +26,7 @@ import {
   isAutomatedAppointmentRequest,
   normalizeAppointmentNote,
 } from "../appointmentRequest";
-import { recordAuditLog } from "../auditLog";
+import { recordAuditLog, recordPiiRead } from "../auditLog";
 import { unwrapOrThrow } from "@shared/result";
 import { validateAppointmentTime } from "../services/clinicValidation";
 import {
@@ -130,8 +130,22 @@ export const appointmentsRouter = router({
       return { success: true, requestId: request.id } as const;
     }),
 
-  /** Admin: list all appointment requests (latest first). */
-  list: adminProcedure.query(() => getAppointmentRequests()),
+  /**
+   * Admin: list all appointment requests (latest first).
+   *
+   * Returns decrypted patient PII, so the read is written to the audit log
+   * (deduplicated per actor/10-minute window — see `recordPiiRead`).
+   */
+  list: adminProcedure.query(async ({ ctx }) => {
+    const rows = await getAppointmentRequests();
+    await recordPiiRead({
+      actorId: ctx.user.id,
+      entityType: "appointment_request",
+      detail: `appointment list viewed (${rows.length} records)`,
+      ipAddress: getClientIp(ctx.req),
+    });
+    return rows;
+  }),
 
   /** Admin: update the lifecycle status of an appointment request. */
   updateStatus: adminProcedure

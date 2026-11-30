@@ -16,8 +16,8 @@
  *   admin       — user role management and site settings
  */
 
-import { CLINIC_SCHEDULE } from "../../shared/clinicSchedule";
 import { getCaptchaEnabled } from "../repositories/clinicRepository";
+import { loadPublicSchedule } from "../services/scheduleService";
 import { systemRouter } from "../_core/systemRouter";
 import { publicProcedure, router } from "../_core/trpc";
 import { authRouter } from "./authRouter";
@@ -25,13 +25,22 @@ import { appointmentsRouter } from "./appointmentsRouter";
 import { clinicRouter } from "./clinicRouter";
 import { queueRouter } from "./queueRouter";
 import { adminRouter } from "./adminRouter";
+import { assistantRouter } from "./assistantRouter";
 
 export const appRouter = router({
   system: systemRouter,
 
-  /** Public: returns the full clinic operating schedule. */
+  /**
+   * Public: the clinic operating schedule.
+   *
+   * `opening_schedules` (edited in the CMS) wins; the static map in
+   * shared/clinicSchedule.ts is the offline/empty-table fallback, so the
+   * public page never renders an empty week.
+   */
   schedule: router({
-    getSchedule: publicProcedure.query(() => CLINIC_SCHEDULE),
+    getSchedule: publicProcedure.query(
+      async () => (await loadPublicSchedule()).map
+    ),
   }),
 
   /** Public: whether the appointment form requires CAPTCHA verification. */
@@ -44,6 +53,7 @@ export const appRouter = router({
   clinic: clinicRouter,
   queue: queueRouter,
   admin: adminRouter,
+  assistant: assistantRouter,
 });
 
 export type AppRouter = typeof appRouter;

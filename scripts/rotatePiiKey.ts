@@ -24,7 +24,7 @@ import {
   tryDecryptWithPrimary,
   _resetKeyCache,
 } from "../server/encryption";
-import mysql from "mysql2/promise";
+import { Client } from "pg";
 import dotenv from "dotenv";
 
 dotenv.config();
@@ -71,16 +71,18 @@ async function main() {
     process.exit(1);
   }
 
-  if (!process.env.DATABASE_URL) {
+  const connectionString =
+    process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
+  if (!connectionString) {
     console.error("DATABASE_URL is not set — refusing to run.");
     process.exit(1);
   }
 
-  const conn = await mysql.createConnection(
-    process.env.DATABASE_URL.split("?")[0]
-  );
-  const columns = FIELDS.map(f => `\`${f}\``).join(", ");
-  const [rows] = await conn.execute(
+  // Identifier casing is preserved in Postgres, so camelCase columns must be quoted.
+  const client = new Client({ connectionString });
+  await client.connect();
+  const columns = FIELDS.map(f => `"${f}"`).join(", ");
+  const { rows } = await client.query(
     `SELECT id, ${columns} FROM appointment_requests`
   );
 
@@ -116,12 +118,12 @@ async function main() {
         failed += 1;
         continue;
       }
-      sets.push(`\`${field}\` = ?`);
+      sets.push(`"${field}" = $${vals.length + 1}`);
       vals.push(encryptPii(plaintext)); // re-encrypts with the new primary key
     }
     if (sets.length > 0) {
-      await conn.execute(
-        `UPDATE appointment_requests SET ${sets.join(", ")} WHERE id = ?`,
+      await client.query(
+        `UPDATE appointment_requests SET ${sets.join(", ")} WHERE id = $${vals.length + 1}`,
         [...vals, row.id]
       );
       rotated += 1;
@@ -132,7 +134,7 @@ async function main() {
   console.log(
     `done: ${rotated} row(s) rotated, ${skipped} field(s) already on the new primary, ${failed} field(s) failed`
   );
-  await conn.end();
+  await client.end();
   if (failed > 0) process.exit(2);
 }
 

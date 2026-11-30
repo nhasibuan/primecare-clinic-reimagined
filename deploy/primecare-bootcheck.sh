@@ -40,12 +40,9 @@ wait_local_health() {
 }
 
 fail=0
-check_unit mysql       || fail=1
 check_unit primecare   || fail=1
 check_unit cloudflared || fail=1
 
-check_timer primecare-backup.timer        || fail=1
-check_timer primecare-restore-drill.timer || fail=1
 check_timer primecare-watchdog.timer      || fail=1
 check_timer primecare-uptime-weekly.timer || fail=1
 
@@ -67,6 +64,6 @@ fi
 if [ "$fail" -eq 0 ]; then
   echo "RESULT: healthy" >> "$REPORT"
 else
-  echo "RESULT: UNHEALTHY — inspect: systemctl status mysql primecare cloudflared; journalctl -u primecare -n 50" >> "$REPORT"
+  echo "RESULT: UNHEALTHY — inspect: systemctl status primecare cloudflared; journalctl -u primecare -n 50" >> "$REPORT"
 fi
 exit "$fail"

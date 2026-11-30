@@ -9,9 +9,12 @@ export type AuditAction =
   | "captcha.toggle"
   | "clinic.updateProfile"
   | "clinic.saveService"
+  | "clinic.saveSchedule"
   | "clinic.uploadMedia"
   | "appointment.updateStatus"
   | "appointment.updatePatientData"
+  | "patient.read"
+  | "patient.export"
   | "queue.add"
   | "queue.callNext"
   | "queue.complete"
@@ -58,4 +61,47 @@ export async function recordAuditLog(entry: AuditEntry): Promise<void> {
       })
     );
   }
+}
+
+/**
+ * PII read log (UU PDP No. 27/2022 accountability).
+ *
+ * Admin list screens poll; writing one audit row per poll would bury the
+ * signal in noise. Reads are therefore collapsed per (actor, entity type,
+ * 10-minute window) — the first read of a window is recorded, later polls in
+ * the same window are not. Single-record reads (entityId set) are always
+ * recorded: those are deliberate, attributable accesses.
+ */
+const PII_READ_WINDOW_MS = 10 * 60_000;
+const _piiReadSeen = new Map<string, number>();
+
+export function piiReadWindowKey(
+  actorId: number | null,
+  entityType: string,
+  atMs: number
+): string {
+  const window = Math.floor(atMs / PII_READ_WINDOW_MS);
+  return `${actorId ?? "anon"}:${entityType}:${window}`;
+}
+
+export function _resetPiiReadCache(): void {
+  _piiReadSeen.clear();
+}
+
+export async function recordPiiRead(
+  entry: Omit<AuditEntry, "action">,
+  nowMs: number = Date.now()
+): Promise<boolean> {
+  const isSingleRecord = entry.entityId != null;
+  const windowKey = piiReadWindowKey(entry.actorId, entry.entityType, nowMs);
+
+  if (!isSingleRecord) {
+    const last = _piiReadSeen.get(windowKey);
+    if (last !== undefined && nowMs - last < PII_READ_WINDOW_MS) return false;
+  }
+  _piiReadSeen.set(windowKey, nowMs);
+  if (_piiReadSeen.size > 2000) _piiReadSeen.clear();
+
+  await recordAuditLog({ ...entry, action: "patient.read" });
+  return true;
 }

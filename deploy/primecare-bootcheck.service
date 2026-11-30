@@ -7,7 +7,7 @@
 
 [Unit]
 Description=PrimeCare post-boot health self-check
-After=primecare.service cloudflared.service mysql.service
+After=primecare.service cloudflared.service
 Wants=primecare.service
 
 [Service]

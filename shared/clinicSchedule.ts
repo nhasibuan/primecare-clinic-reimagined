@@ -21,11 +21,6 @@ export const CLINIC_SCHEDULE: ClinicScheduleMap = {
   },
   "Poli Kandungan": {
     Senin: { start: "17:00", end: "21:00", note: "Sesuai perjanjian" },
-    Selasa: { start: "17:00", end: "21:00", note: "Sesuai perjanjian" },
-    Rabu: { start: "17:00", end: "21:00", note: "Sesuai perjanjian" },
-    Kamis: { start: "17:00", end: "21:00", note: "Sesuai perjanjian" },
-    Jumat: { start: "17:00", end: "21:00", note: "Sesuai perjanjian" },
-    Sabtu: { start: "17:00", end: "21:00", note: "Sesuai perjanjian" },
     Minggu: { start: "11:00", end: "21:00", note: "Sesuai perjanjian" },
   },
   "Poli Gigi": {

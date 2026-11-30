@@ -109,21 +109,36 @@ function useCaptchaUnavailable(): boolean {
 
     if (window.turnstile) {
       setUnavailable(false);
-    } else {
-      const existingScript = document.getElementById(
-        TURNSTILE_SCRIPT_ID
-      ) as HTMLScriptElement | null;
-      if (existingScript) {
-        existingScript.addEventListener(
-          "load",
-          () => setTimeout(checkLoad, 100),
-          { once: true }
-        );
-        setTimeout(checkLoad, 2000); // fallback timeout
-      } else {
-        setUnavailable(true);
-      }
+      return;
     }
+
+    // The widget component injects the script in its own effect, which may run
+    // after this one. Load (or reuse) it here and only mark CAPTCHA unavailable
+    // once the script actually fails or the API never appears.
+    let script = document.getElementById(
+      TURNSTILE_SCRIPT_ID
+    ) as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement("script");
+      script.id = TURNSTILE_SCRIPT_ID;
+      script.src =
+        "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async = true;
+      script.defer = true;
+      document.head.appendChild(script);
+    }
+
+    const onLoad = () => setTimeout(checkLoad, 100);
+    const onError = () => setUnavailable(true);
+    script.addEventListener("load", onLoad, { once: true });
+    script.addEventListener("error", onError, { once: true });
+    const timer = setTimeout(checkLoad, 8000);
+
+    return () => {
+      clearTimeout(timer);
+      script?.removeEventListener("load", onLoad);
+      script?.removeEventListener("error", onError);
+    };
   }, []);
 
   return unavailable;

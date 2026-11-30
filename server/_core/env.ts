@@ -49,7 +49,8 @@ const parsedEnv = envSchema.parse({
   piiEncryptionKey: process.env.PII_ENCRYPTION_KEY,
   piiEncryptionKeys: process.env.PII_ENCRYPTION_KEYS,
   redisUrl: process.env.REDIS_URL,
-  rateLimiterAlertsDisabled: process.env.RATE_LIMITER_ALERTS_DISABLED === "true",
+  rateLimiterAlertsDisabled:
+    process.env.RATE_LIMITER_ALERTS_DISABLED === "true",
   allowPlaintextPii: process.env.ALLOW_PLAINTEXT_PII,
 });
 
@@ -102,6 +103,28 @@ export function validateProductionEnv(): void {
     }
     if (!ENV.databaseUrl) {
       errors.push("DATABASE_URL must be set in production.");
+    }
+
+    // Object storage: the app boots without it, but every upload would 502 and
+    // every /manus-storage/{key} would 404. Fail at boot instead of at the
+    // first media upload (README documents these, not the old FORGE_* pair).
+    const storageVars = [
+      "AWS_ENDPOINT_URL_S3",
+      "AWS_REGION",
+      "AWS_ACCESS_KEY_ID",
+      "AWS_SECRET_ACCESS_KEY",
+      "S3_BUCKET",
+    ] as const;
+    const missingStorage = storageVars.filter(name => !process.env[name]);
+    if (missingStorage.length > 0) {
+      errors.push(
+        `Storage configuration missing: ${missingStorage.join(", ")}. Media upload and /manus-storage reads require the Neon Object Storage settings.`
+      );
+    }
+    if (!process.env.S3_BUCKET_PRIVATE) {
+      warnings.push(
+        "[PRIVACY WARNING] S3_BUCKET_PRIVATE is not set: document uploads (patient scans) are disabled. Configure a private bucket before uploading documents."
+      );
     }
 
     // PII encryption: required in production (UU PDP No. 27/2022 hardening).

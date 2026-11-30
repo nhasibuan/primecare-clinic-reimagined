@@ -51,6 +51,32 @@ export const uploadMediaInput = z.object({
   category: z.enum(["brand", "service", "clinician", "facility", "document"]),
 });
 
+/**
+ * One opening-hours row. Day labels use the Indonesian names already shown by
+ * the public schedule (Senin–Minggu); times are 24-hour "HH:MM".
+ */
+export const scheduleEntryInput = z.object({
+  service: z.string().trim().min(2).max(160),
+  doctorName: z.string().trim().min(2).max(160).nullish(),
+  dayLabel: z.enum([
+    "Senin",
+    "Selasa",
+    "Rabu",
+    "Kamis",
+    "Jumat",
+    "Sabtu",
+    "Minggu",
+  ]),
+  startTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Gunakan format HH:MM."),
+  endTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Gunakan format HH:MM."),
+  notes: z.string().trim().max(200).nullish(),
+  isPublished: z.boolean().optional(),
+});
+
 // ── Appointments ──────────────────────────────────────────────────────────────
 
 export const appointmentInput = z.object({

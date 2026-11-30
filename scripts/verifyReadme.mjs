@@ -83,17 +83,17 @@ check("database schema", () => {
     throw new Error(
       'README has no "**Database Schema**" table row to verify against'
     );
-  const m = row.match(/(\d+)\s+MySQL tables/);
+  const m = row.match(/(\d+)\s+(?:MySQL|Postgres(?:QL)?)\s+tables/i);
   if (!m)
     throw new Error(
-      'Database Schema row does not state a "<n> MySQL tables" count'
+      'Database Schema row does not state a "<n> Postgres tables" count'
     );
   const claimed = parseInt(m[1], 10);
   const schemaSrc = readFileSync(join(ROOT, "drizzle", "schema.ts"), "utf8");
-  const actual = (schemaSrc.match(/mysqlTable\(/g) || []).length;
+  const actual = (schemaSrc.match(/pgTable\(/g) || []).length;
   if (claimed !== actual) {
     throw new Error(
-      `README claims ${claimed} MySQL tables but drizzle/schema.ts declares ${actual}`
+      `README claims ${claimed} Postgres tables but drizzle/schema.ts declares ${actual}`
     );
   }
   return `${actual} tables`;

@@ -77,8 +77,11 @@ describe("README API surface", () => {
     // number here.
     const domain = procedures.filter(p => !p.startsWith("system.")).length;
     const system = procedures.length - domain;
+    const domains = new Set(
+      procedures.filter(p => !p.startsWith("system.")).map(p => p.split(".")[0])
+    ).size;
     expect(README).toContain(
-      `${domain} procedures across 7 domains + ${system} system`
+      `${domain} procedures across ${domains} domains + ${system} system`
     );
   });
 

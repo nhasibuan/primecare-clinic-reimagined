@@ -163,12 +163,19 @@ describe("validateProductionEnv — local auth path", () => {
     process.env.NODE_ENV = "production";
     Object.assign(process.env, {
       JWT_SECRET: "x".repeat(48),
-      DATABASE_URL: "mysql://u:p@localhost/primecare",
+      DATABASE_URL: "postgresql://[REDACTED]@localhost/primecare",
       PII_ENCRYPTION_KEY: "y".repeat(48),
       OWNER_OPEN_ID: "",
       OAUTH_SERVER_URL: "",
       ADMIN_USERNAME: "",
       ADMIN_PASSWORD_HASH: "",
+      // Storage is part of the production contract (env.ts): without it every
+      // media upload would 502, so the validator now refuses to boot.
+      AWS_ENDPOINT_URL_S3: "https://storage.example.test",
+      AWS_REGION: "ap-southeast-1",
+      AWS_ACCESS_KEY_ID: "test-key",
+      AWS_SECRET_ACCESS_KEY: "test-secret",
+      S3_BUCKET: "primecare-test",
       ...envOverrides,
     });
     // Bypass the file-level ENV mock: we need the real module to parse the

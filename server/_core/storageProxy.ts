@@ -1,20 +1,23 @@
 import type { Express } from "express";
-import { ENV } from "./env";
-import { readFileSync } from "node:fs";
-import { resolve, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
+import { HttpError } from "../../shared/_core/errors";
+import { getMediaAssetByStorageKey } from "../repositories/clinicRepository";
+import { mediaVisibilityFor } from "../mediaPolicy";
+import { storageGetReadTarget } from "../storage";
+import { sdk } from "./sdk";
 
 /**
- * Tiny inline 1x1 transparent PNG as fallback when forge is unavailable
- * (development mode without BUILT_IN_FORGE_API_URL configured).
+ * Serves uploaded objects at /manus-storage/{key}.
+ *
+ * The route is an allowlist, not an open presigner: the key must exist in
+ * `media_assets`. Anything else is a 404, so an arbitrary key from the bucket
+ * cannot be turned into a signed URL.
+ *
+ * Visibility comes from the asset category (`server/mediaPolicy.ts`):
+ *   - public  → 307 to the stable object URL (cache 1 year)
+ *   - private → admin session required, then a short-lived presigned GET
+ *
+ * `publicUrl` never contains credentials; the S3 keys stay server-side.
  */
-const FALLBACK_PNG = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
-  "base64"
-);
-
 export function registerStorageProxy(app: Express) {
   app.get("/manus-storage/*", async (req, res) => {
     const key = (req.params as Record<string, string>)[0];
@@ -23,63 +26,37 @@ export function registerStorageProxy(app: Express) {
       return;
     }
 
-    if (!ENV.forgeApiUrl || !ENV.forgeApiKey) {
-      // Development fallback: serve favicon from public dir if present,
-      // otherwise return a tiny transparent PNG (clients don't break).
-      const publicFavicon = resolve(__dirname, "../../client/public", key);
-      if (key.endsWith(".png") || key.endsWith(".ico")) {
-        try {
-          const stat = await import("node:fs").then(fs =>
-            fs.promises.stat(publicFavicon)
-          );
-          if (stat) {
-            const buf = await import("node:fs").then(fs =>
-              fs.promises.readFile(publicFavicon)
-            );
-            if (buf) {
-              res.set("Content-Type", "image/png");
-              res.send(buf);
-              return;
-            }
-          }
-        } catch {
-          // file not found, fall through to inline PNG
-        }
-      }
-      res.set("Content-Type", "image/png");
-      res.send(FALLBACK_PNG);
-      return;
-    }
-
     try {
-      const forgeUrl = new URL(
-        "v1/storage/presign/get",
-        ENV.forgeApiUrl.replace(/\/+$/, "") + "/"
-      );
-      forgeUrl.searchParams.set("path", key);
-
-      const forgeResp = await fetch(forgeUrl, {
-        headers: { Authorization: `Bearer ${ENV.forgeApiKey}` },
-      });
-
-      if (!forgeResp.ok) {
-        const body = await forgeResp.text().catch(() => "");
-        console.error(
-          `[StorageProxy] forge error: ${forgeResp.status} ${body}`
-        );
-        res.status(502).send("Storage backend error");
+      const asset = await getMediaAssetByStorageKey(key);
+      if (!asset) {
+        // Unknown key: do not sign it. Keeps the route from acting as a
+        // generic "presign anything in the bucket" oracle.
+        res.status(404).send("Not found");
         return;
       }
 
-      const { url } = (await forgeResp.json()) as { url: string };
-      if (!url) {
-        res.status(502).send("Empty signed URL from backend");
-        return;
+      const visibility = mediaVisibilityFor(asset.category);
+      if (visibility === "private") {
+        const user = await sdk.authenticateRequest(req);
+        if (user.role !== "admin") {
+          res.status(403).send("Forbidden");
+          return;
+        }
+        // Private bytes are per-session: no shared/browser cache.
+        res.set("Cache-Control", "private, no-store");
+        res.set("X-Content-Type-Options", "nosniff");
+      } else {
+        res.set("Cache-Control", "public, max-age=31536000, immutable");
       }
 
-      res.set("Cache-Control", "no-store");
-      res.redirect(307, url);
+      const target = await storageGetReadTarget(key, visibility);
+      res.redirect(307, target.url);
     } catch (err) {
+      if (err instanceof HttpError) {
+        // authenticateRequest throws ForbiddenError for a missing/invalid session.
+        res.status(err.statusCode).send(err.message);
+        return;
+      }
       console.error("[StorageProxy] failed:", err);
       res.status(502).send("Storage proxy error");
     }

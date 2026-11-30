@@ -1,0 +1,76 @@
+{
+  "version": "7",
+  "dialect": "mysql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "5",
+      "when": 1787639507949,
+      "tag": "0000_messy_inhumans",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1787652839751,
+      "tag": "0001_deep_peter_quill",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1787654938727,
+      "tag": "0002_flashy_miracleman",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1787656706674,
+      "tag": "0003_happy_warlock",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1789124439298,
+      "tag": "0004_silent_katie_power",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1789288342270,
+      "tag": "0005_bent_multiple_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1789336986197,
+      "tag": "0006_first_kate_bishop",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1789379998236,
+      "tag": "0007_bitter_shard",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1790700000000,
+      "tag": "0008_add_audit_logs",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "5",
+      "when": 1790835964549,
+      "tag": "0009_widen-encrypted-pii-columns",
+      "breakpoints": true
+    }
+  ]
+}

@@ -8,7 +8,7 @@
  */
 
 import { encryptPii, isPiiEncryptionEnabled } from "../server/encryption";
-import mysql from "mysql2/promise";
+import { Client } from "pg";
 import dotenv from "dotenv";
 
 dotenv.config();
@@ -30,11 +30,18 @@ async function main() {
     process.exit(1);
   }
 
-  const conn = await mysql.createConnection(
-    process.env.DATABASE_URL!.split("?")[0]
-  );
-  const columns = FIELDS.map(f => `\`${f}\``).join(", ");
-  const [rows] = await conn.execute(
+  const connectionString =
+    process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
+  if (!connectionString) {
+    console.error("DATABASE_URL is not set — refusing to run.");
+    process.exit(1);
+  }
+
+  // Identifier casing is preserved in Postgres, so camelCase columns must be quoted.
+  const client = new Client({ connectionString });
+  await client.connect();
+  const columns = FIELDS.map(f => `"${f}"`).join(", ");
+  const { rows } = await client.query(
     `SELECT id, ${columns} FROM appointment_requests`
   );
   let updated = 0;
@@ -49,13 +56,13 @@ async function main() {
         value.length > 0 &&
         !value.startsWith("v1:")
       ) {
-        sets.push(`\`${field}\` = ?`);
+        sets.push(`"${field}" = $${vals.length + 1}`);
         vals.push(encryptPii(value));
       }
     }
     if (sets.length > 0) {
-      await conn.execute(
-        `UPDATE appointment_requests SET ${sets.join(", ")} WHERE id = ?`,
+      await client.query(
+        `UPDATE appointment_requests SET ${sets.join(", ")} WHERE id = $${vals.length + 1}`,
         [...vals, row.id]
       );
       updated += 1;
@@ -64,7 +71,7 @@ async function main() {
   }
 
   console.log(`done: ${updated} row(s) backfilled`);
-  await conn.end();
+  await client.end();
 }
 
 main().catch(error => {

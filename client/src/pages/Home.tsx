@@ -18,21 +18,17 @@ import {
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import AppointmentRequestDialog from "@/components/AppointmentRequestDialog";
+import AssistantDialog from "@/components/AssistantDialog";
 
 const assets = {
   logo: "https://i.imgur.com/aIAPMx7.png",
-  careMark: "/manus-storage/care-orbit-mark_3642fa2e.png",
   hero: "https://iili.io/ndJxdmv.md.png",
   motherChild: "https://i.imgur.com/uS0RNM0.jpeg",
   dentalStudio: "https://i.imgur.com/2ejfunG.jpeg",
-  homecare: "https://i.imgur.com/O1fJpCK.jpeg",
+  homecare: "https://i.imgur.com/O1FJpCK.jpeg",
   welcome: "https://i.imgur.com/1rvnwyz.jpeg",
   facilityStay: "https://i.imgur.com/7WEnaqE.jpeg",
   clinicRoom: "https://i.imgur.com/uVzZTMB.jpeg",
-  delivery: "/manus-storage/delivery-room_77732972.png",
-  blueLight: "/manus-storage/blue-light_f1a96e26.png",
-  dentalDigital: "/manus-storage/dental-digital_dee1ece8.webp",
-  dentalSuite: "/manus-storage/dental-suite_18001d73.png",
 };
 
 const whatsappUrl = "https://wa.me/6285215862526";
@@ -161,6 +157,7 @@ export default function Home() {
   const labSlideshowRef = useRef<HTMLImageElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [appointmentOpen, setAppointmentOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const { data: persistedClinic } = trpc.clinic.publicContent.useQuery(
     undefined,
     { staleTime: 60_000 }
@@ -749,12 +746,19 @@ export default function Home() {
       </footer>
 
       <button
-        onClick={reserve}
+        onClick={() => setAssistantOpen(value => !value)}
         aria-label="Tanya layanan"
+        aria-expanded={assistantOpen}
         className="fixed bottom-5 right-5 z-40 grid h-14 w-14 place-items-center rounded-full bg-[#039CB7] text-white shadow-[0_12px_28px_rgba(3,156,183,.38)] transition hover:-translate-y-1 hover:bg-[#007f98] active:scale-[.94]"
       >
         <CalendarDays size={22} />
       </button>
+      <AssistantDialog
+        open={assistantOpen}
+        onOpenChange={setAssistantOpen}
+        onBook={() => setAppointmentOpen(true)}
+        whatsappUrl={activeWhatsappUrl}
+      />
       <AppointmentRequestDialog
         open={appointmentOpen}
         onOpenChange={setAppointmentOpen}

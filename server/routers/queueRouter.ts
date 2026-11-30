@@ -19,7 +19,7 @@ import {
 } from "../repositories/queueRepository";
 import { getClientIp } from "../appointmentRequest";
 import { getTodayDateString } from "../utils/queueUtils";
-import { recordAuditLog } from "../auditLog";
+import { recordAuditLog, recordPiiRead } from "../auditLog";
 import { adminProcedure, publicProcedure, router } from "../_core/trpc";
 import {
   addQueueEntryInput,
@@ -41,8 +41,17 @@ export const queueRouter = router({
     return { entries, activeNumber, settings };
   }),
 
-  /** Admin: list all queue entries for today. */
-  list: adminProcedure.query(() => getQueueEntries()),
+  /** Admin: list all queue entries for today (decrypted names → audited read). */
+  list: adminProcedure.query(async ({ ctx }) => {
+    const rows = await getQueueEntries();
+    await recordPiiRead({
+      actorId: ctx.user.id,
+      entityType: "queue_entry",
+      detail: `queue list viewed (${rows.length} records)`,
+      ipAddress: getClientIp(ctx.req),
+    });
+    return rows;
+  }),
 
   /** Admin: retrieve OSD display settings. */
   settings: adminProcedure.query(() => getOsdSettings()),

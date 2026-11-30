@@ -94,8 +94,10 @@ export function createRateLimiter(
           // Fail-over, not fail-open: while Redis is unusable each instance
           // keeps enforcing the same quota locally, so stalling Redis is not
           // a way to disable rate limiting (see redisRateLimiter.ts header).
+          // `failOpen` is deliberately not passed: with a fallback it is
+          // ignored, and leaving the true default in the call site invites a
+          // future edit that drops the fallback and silently opens the gate.
           fallback: localLimiter,
-          failOpen: true,
           // Observer: every fail-open/fail-closed event is counted in the
           // metrics registry (the log line stays cooldown-throttled) and
           // drives the edge-triggered ops email (rateLimiterAlerts dedups

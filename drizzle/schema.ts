@@ -1,68 +1,121 @@
 import {
   boolean,
-  int,
-  mysqlEnum,
-  mysqlTable,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  serial,
   text,
   timestamp,
   varchar,
-  index,
-} from "drizzle-orm/mysql-core";
+} from "drizzle-orm/pg-core";
 
-export const users = mysqlTable("users", {
-  id: int("id").autoincrement().primaryKey(),
+/**
+ * Postgres schema (Neon). The app previously ran on MySQL; the enum types
+ * below preserve the same value sets as the former mysqlEnum columns.
+ */
+export const userRoleEnum = pgEnum("user_role", ["user", "admin"]);
+
+export const mediaCategoryEnum = pgEnum("media_category", [
+  "brand",
+  "service",
+  "clinician",
+  "facility",
+  "document",
+]);
+
+export const appointmentStatusEnum = pgEnum("appointment_status", [
+  "new",
+  "contacted",
+  "closed",
+]);
+
+export const followUpMessageStatusEnum = pgEnum("follow_up_message_status", [
+  "draft_copied",
+  "whatsapp_opened",
+]);
+
+export const queueStatusEnum = pgEnum("queue_status", [
+  "waiting",
+  "serving",
+  "done",
+  "skipped",
+]);
+
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
   openId: varchar("openId", { length: 64 }).notNull().unique(),
   name: text("name"),
   email: varchar("email", { length: 320 }),
   loginMethod: varchar("loginMethod", { length: 64 }),
-  role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
-  createdAt: timestamp("createdAt").defaultNow().notNull(),
-  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-  lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
+  role: userRoleEnum("role").default("user").notNull(),
+  createdAt: timestamp("createdAt", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp("updatedAt", { withTimezone: true })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+  lastSignedIn: timestamp("lastSignedIn", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
 });
 
-export const clinicProfiles = mysqlTable("clinic_profiles", {
-  id: int("id").autoincrement().primaryKey(),
+export const clinicProfiles = pgTable("clinic_profiles", {
+  id: serial("id").primaryKey(),
   name: varchar("name", { length: 160 }).notNull(),
   tagline: varchar("tagline", { length: 255 }).notNull(),
   address: text("address").notNull(),
   whatsappUrl: varchar("whatsappUrl", { length: 500 }).notNull(),
   instagramUrl: varchar("instagramUrl", { length: 500 }),
   captchaEnabled: boolean("captchaEnabled").default(true).notNull(),
-  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  updatedAt: timestamp("updatedAt", { withTimezone: true })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
 });
 
-export const services = mysqlTable("services", {
-  id: int("id").autoincrement().primaryKey(),
+export const services = pgTable("services", {
+  id: serial("id").primaryKey(),
   name: varchar("name", { length: 160 }).notNull(),
   summary: text("summary").notNull(),
   imageUrl: text("imageUrl").notNull(),
-  sortOrder: int("sortOrder").default(0).notNull(),
+  sortOrder: integer("sortOrder").default(0).notNull(),
   isPublished: boolean("isPublished").default(true).notNull(),
-  createdAt: timestamp("createdAt").defaultNow().notNull(),
-  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  createdAt: timestamp("createdAt", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp("updatedAt", { withTimezone: true })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
 });
 
 /** @deprecated Unused — retained for migration compatibility. Will be removed in a future cleanup. */
-export const clinicians = mysqlTable("clinicians", {
-  id: int("id").autoincrement().primaryKey(),
+export const clinicians = pgTable("clinicians", {
+  id: serial("id").primaryKey(),
   name: varchar("name", { length: 160 }).notNull(),
   credentials: varchar("credentials", { length: 160 }),
   specialty: varchar("specialty", { length: 160 }),
   bio: text("bio"),
   photoUrl: text("photoUrl"),
   isPublished: boolean("isPublished").default(false).notNull(),
-  createdAt: timestamp("createdAt").defaultNow().notNull(),
-  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  createdAt: timestamp("createdAt", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp("updatedAt", { withTimezone: true })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
 });
 
 /** @deprecated Unused — retained for migration compatibility. Will be removed in a future cleanup. */
-export const openingSchedules = mysqlTable("opening_schedules", {
-  id: int("id").autoincrement().primaryKey(),
-  clinicianId: int("clinicianId").references(() => clinicians.id, {
+export const openingSchedules = pgTable("opening_schedules", {
+  id: serial("id").primaryKey(),
+  clinicianId: integer("clinicianId").references(() => clinicians.id, {
     onDelete: "set null",
   }),
-  serviceId: int("serviceId").references(() => services.id, {
+  serviceId: integer("serviceId").references(() => services.id, {
     onDelete: "set null",
   }),
   dayLabel: varchar("dayLabel", { length: 120 }).notNull(),
@@ -70,35 +123,32 @@ export const openingSchedules = mysqlTable("opening_schedules", {
   endTime: varchar("endTime", { length: 16 }),
   notes: text("notes"),
   isPublished: boolean("isPublished").default(false).notNull(),
-  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  updatedAt: timestamp("updatedAt", { withTimezone: true })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
 });
 
-export const mediaAssets = mysqlTable("media_assets", {
-  id: int("id").autoincrement().primaryKey(),
+export const mediaAssets = pgTable("media_assets", {
+  id: serial("id").primaryKey(),
   storageKey: varchar("storageKey", { length: 500 }).notNull().unique(),
   publicUrl: text("publicUrl").notNull(),
   fileName: varchar("fileName", { length: 255 }).notNull(),
   altText: varchar("altText", { length: 255 }).notNull(),
   mimeType: varchar("mimeType", { length: 120 }).notNull(),
-  category: mysqlEnum("category", [
-    "brand",
-    "service",
-    "clinician",
-    "facility",
-    "document",
-  ])
-    .default("service")
-    .notNull(),
-  uploadedBy: int("uploadedBy")
+  category: mediaCategoryEnum("category").default("service").notNull(),
+  uploadedBy: integer("uploadedBy")
     .notNull()
     .references(() => users.id, { onDelete: "restrict" }),
-  uploadedAt: timestamp("uploadedAt").defaultNow().notNull(),
+  uploadedAt: timestamp("uploadedAt", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
 });
 
-export const appointmentRequests = mysqlTable(
+export const appointmentRequests = pgTable(
   "appointment_requests",
   {
-    id: int("id").autoincrement().primaryKey(),
+    id: serial("id").primaryKey(),
     // ── Column widths for AES-256-GCM envelopes (server/encryption.ts) ──
     // Encrypted fields store "v1:<iv>:<ct+tag>" base64 envelopes whose length is
     // 20 + 4*ceil((n+16)/3) for an n-character plaintext. Widths below hold the
@@ -110,12 +160,17 @@ export const appointmentRequests = mysqlTable(
     preferredDate: varchar("preferredDate", { length: 10 }).notNull(),
     preferredTime: varchar("preferredTime", { length: 8 }),
     note: varchar("note", { length: 1024 }),
-    consentedAt: timestamp("consentedAt").defaultNow().notNull(),
-    status: mysqlEnum("status", ["new", "contacted", "closed"])
-      .default("new")
+    consentedAt: timestamp("consentedAt", { withTimezone: true })
+      .defaultNow()
       .notNull(),
-    createdAt: timestamp("createdAt").defaultNow().notNull(),
-    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+    status: appointmentStatusEnum("status").default("new").notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
     // Data tambahan pasien (diisi oleh staf setelah kontak) — encrypted at rest
     nik: varchar("nik", { length: 128 }),
     tempatLahir: varchar("tempatLahir", { length: 192 }),
@@ -125,88 +180,93 @@ export const appointmentRequests = mysqlTable(
     email: varchar("email", { length: 400 }),
     instagramUrl: varchar("instagramUrl", { length: 255 }),
   },
-  table => ({
-    statusCreatedIdx: index("appointment_requests_status_created_idx").on(
+  table => [
+    index("appointment_requests_status_created_idx").on(
       table.status,
       table.createdAt
     ),
-  })
+  ]
 );
 
-export const whatsappFollowUpActivities = mysqlTable(
+export const whatsappFollowUpActivities = pgTable(
   "whatsapp_follow_up_activities",
   {
-    id: int("id").autoincrement().primaryKey(),
-    appointmentRequestId: int("appointmentRequestId")
+    id: serial("id").primaryKey(),
+    appointmentRequestId: integer("appointmentRequestId")
       .notNull()
       .references(() => appointmentRequests.id, { onDelete: "cascade" }),
-    messageStatus: mysqlEnum("messageStatus", [
-      "draft_copied",
-      "whatsapp_opened",
-    ]).notNull(),
-    finalDraftLength: int("finalDraftLength").notNull(),
-    recordedBy: int("recordedBy")
+    messageStatus: followUpMessageStatusEnum("messageStatus").notNull(),
+    finalDraftLength: integer("finalDraftLength").notNull(),
+    recordedBy: integer("recordedBy")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
-    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   }
 );
 
-export const whatsappSignatureTemplates = mysqlTable(
+export const whatsappSignatureTemplates = pgTable(
   "whatsapp_signature_templates",
   {
-    id: int("id").autoincrement().primaryKey(),
+    id: serial("id").primaryKey(),
     content: varchar("content", { length: 1000 }).notNull(),
-    updatedBy: int("updatedBy")
+    updatedBy: integer("updatedBy")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
-    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
   }
 );
 
-export const queueEntries = mysqlTable(
+export const queueEntries = pgTable(
   "queue_entries",
   {
-    id: int("id").autoincrement().primaryKey(),
-    queueNumber: int("queueNumber").notNull(),
+    id: serial("id").primaryKey(),
+    queueNumber: integer("queueNumber").notNull(),
     // Width accommodates the AES-256-GCM envelope (see encryption.ts header note).
     patientName: varchar("patientName", { length: 400 }).notNull(),
     poli: varchar("poli", { length: 160 }).notNull(),
     doctorName: varchar("doctorName", { length: 160 }).notNull(),
-    appointmentRequestId: int("appointmentRequestId")
+    appointmentRequestId: integer("appointmentRequestId")
       .unique()
       .references(() => appointmentRequests.id, { onDelete: "set null" }),
-    status: mysqlEnum("status", ["waiting", "serving", "done", "skipped"])
-      .default("waiting")
-      .notNull(),
+    status: queueStatusEnum("status").default("waiting").notNull(),
     queueDate: varchar("queueDate", { length: 10 }).notNull(),
-    createdAt: timestamp("createdAt").defaultNow().notNull(),
-    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
   },
-  table => ({
-    dateNumIdx: index("queue_entries_date_num_idx").on(
-      table.queueDate,
-      table.queueNumber
-    ),
-  })
+  table => [
+    index("queue_entries_date_num_idx").on(table.queueDate, table.queueNumber),
+  ]
 );
 
-export const osdSettings = mysqlTable("osd_settings", {
-  id: int("id").autoincrement().primaryKey(),
+export const osdSettings = pgTable("osd_settings", {
+  id: serial("id").primaryKey(),
   runningText: varchar("runningText", { length: 1000 })
     .default(
       "Selamat datang di Klinik Berkat Insani. Mohon menunggu hingga nomor antrean Anda dipanggil."
     )
     .notNull(),
   youtubeUrl: varchar("youtubeUrl", { length: 500 }).default("").notNull(),
-  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  updatedAt: timestamp("updatedAt", { withTimezone: true })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
 });
 
-export const auditLogs = mysqlTable(
+export const auditLogs = pgTable(
   "audit_logs",
   {
-    id: int("id").autoincrement().primaryKey(),
-    actorId: int("actorId").references(() => users.id, {
+    id: serial("id").primaryKey(),
+    actorId: integer("actorId").references(() => users.id, {
       onDelete: "set null",
     }),
     action: varchar("action", { length: 100 }).notNull(),
@@ -214,16 +274,15 @@ export const auditLogs = mysqlTable(
     entityId: varchar("entityId", { length: 50 }),
     detail: text("detail"),
     ipAddress: varchar("ipAddress", { length: 45 }),
-    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
-  table => ({
-    actionIdx: index("audit_logs_action_idx").on(table.action),
-    entityIdx: index("audit_logs_entity_idx").on(
-      table.entityType,
-      table.entityId
-    ),
-    createdIdx: index("audit_logs_created_idx").on(table.createdAt),
-  })
+  table => [
+    index("audit_logs_action_idx").on(table.action),
+    index("audit_logs_entity_idx").on(table.entityType, table.entityId),
+    index("audit_logs_created_idx").on(table.createdAt),
+  ]
 );
 
 export type User = typeof users.$inferSelect;
