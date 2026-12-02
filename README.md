@@ -717,6 +717,7 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `e398310` · 2026-12-02 · fix(auth): keep the bootstrap upsert out of attemptLocalLogin
 - `b8f1ed9` · 2026-12-02 · feat(users): create, edit and delete local accounts
 - `b761b9b` · 2026-12-01 · chore(quality): due-diligence pass on the admin refactor
 - `0582477` · 2026-12-01 · refactor(ui): move appointment follow-up onto the OSD operations page
@@ -724,7 +725,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `83f2256` · 2026-12-01 · fix(auth): stale plain cookie no longer shadows the \_\_Host- session
 - `1ecc44c` · 2026-12-01 · feat(ops): allow an explicitly short admin credential with --allow-short
 - `0d37dbc` · 2026-11-30 · fix(ops): write rotated admin hash to the env file production reads
-- `a67f48c` · 2026-11-30 · fix(ui): explain that a service must exist before saving a schedule row
 <!-- recent-changes:end -->
 
 ## Contributing
