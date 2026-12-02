@@ -212,14 +212,6 @@ export async function attemptLocalLogin(
       ENV.adminPasswordHash
     );
     if (usernameOk && passwordOk) {
-      await upsertUser({
-        openId: LOCAL_ADMIN_OPEN_ID,
-        username: ENV.adminUsername.toLowerCase(),
-        name: LOCAL_ADMIN_NAME,
-        loginMethod: "local",
-        lastSignedIn: new Date(),
-        role: "admin",
-      });
       return {
         ok: true,
         openId: LOCAL_ADMIN_OPEN_ID,
@@ -278,6 +270,19 @@ export async function handleLocalLogin(
     // Uniform error: never reveal whether the username or password was wrong.
     res.status(401).json({ error: "Invalid username or password." });
     return;
+  }
+
+  // Bootstrap logins keep the environment pair authoritative: refresh the row
+  // (name, role, username) on every successful env login.
+  if (result.openId === LOCAL_ADMIN_OPEN_ID) {
+    await upsertUser({
+      openId: LOCAL_ADMIN_OPEN_ID,
+      username: ENV.adminUsername ? ENV.adminUsername.toLowerCase() : undefined,
+      name: LOCAL_ADMIN_NAME,
+      loginMethod: "local",
+      lastSignedIn: new Date(),
+      role: "admin",
+    });
   }
 
   const sessionToken = await sdk.createSessionToken(result.openId, {
