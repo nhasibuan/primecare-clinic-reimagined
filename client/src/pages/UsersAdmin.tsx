@@ -64,14 +64,14 @@ export default function UsersAdmin() {
     username: "",
     name: "",
     password: "",
-    role: "admin" as Role,
+    role: "user" as Role,
   });
   const [editing, setEditing] = useState<UserRow | null>(null);
   const [editForm, setEditForm] = useState({
     username: "",
     name: "",
     password: "",
-    role: "admin" as Role,
+    role: "user" as Role,
   });
 
   const refresh = () => utils.admin.listUsers.invalidate();
@@ -79,7 +79,7 @@ export default function UsersAdmin() {
   const createUser = trpc.admin.createUser.useMutation({
     onSuccess: async () => {
       await refresh();
-      setCreateForm({ username: "", name: "", password: "", role: "admin" });
+      setCreateForm({ username: "", name: "", password: "", role: "user" });
       toast.success("Pengguna dibuat. Mereka bisa masuk di /login.");
     },
     onError: error => toast.error(error.message),

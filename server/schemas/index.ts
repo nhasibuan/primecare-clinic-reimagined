@@ -261,7 +261,7 @@ export const createUserInput = z.object({
     .string()
     .min(8, "Password minimal 8 karakter.")
     .max(200, "Password maksimal 200 karakter."),
-  role: z.enum(["admin", "user"]).default("admin"),
+  role: z.enum(["admin", "user"]).default("user"),
 });
 
 export const updateUserInput = z.object({
