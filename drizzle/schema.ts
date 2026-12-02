@@ -45,6 +45,10 @@ export const queueStatusEnum = pgEnum("queue_status", [
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   openId: varchar("openId", { length: 64 }).notNull().unique(),
+  // Local credentials (optional): OAuth users have neither; users created in
+  // the admin panel authenticate with username + scrypt passwordHash.
+  username: varchar("username", { length: 64 }).unique(),
+  passwordHash: varchar("passwordHash", { length: 255 }),
   name: text("name"),
   email: varchar("email", { length: 320 }),
   loginMethod: varchar("loginMethod", { length: 64 }),

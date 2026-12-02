@@ -88,7 +88,11 @@ describe("attemptLocalLogin", () => {
       { username: "norman", password: "s3cret-passphrase!" },
       REAL_IP
     );
-    expect(result).toEqual({ ok: true });
+    expect(result).toMatchObject({
+      ok: true,
+      openId: "local-admin",
+      role: "admin",
+    });
   });
 
   it("rejects wrong credentials without revealing which part failed", async () => {

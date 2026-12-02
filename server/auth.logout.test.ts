@@ -19,6 +19,8 @@ function createAuthContext(): {
   const user: AuthenticatedUser = {
     id: 1,
     openId: "sample-user",
+    username: null,
+    passwordHash: null,
     email: "sample@example.com",
     name: "Sample User",
     loginMethod: "manus",

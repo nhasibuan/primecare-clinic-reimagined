@@ -242,6 +242,40 @@ export const userIdInput = z.object({
   userId: z.number().int().positive(),
 });
 
+/** Usernames are lowercase; the login lookup lowercases input as well. */
+const usernameField = z
+  .string()
+  .trim()
+  .min(3, "Username minimal 3 karakter.")
+  .max(32, "Username maksimal 32 karakter.")
+  .regex(
+    /^[a-z0-9][a-z0-9._-]*$/,
+    "Username hanya huruf kecil, angka, titik, garis bawah, atau tanda hubung."
+  )
+  .transform(value => value.toLowerCase());
+
+export const createUserInput = z.object({
+  username: usernameField,
+  name: z.string().trim().min(2).max(120).optional(),
+  password: z
+    .string()
+    .min(8, "Password minimal 8 karakter.")
+    .max(200, "Password maksimal 200 karakter."),
+  role: z.enum(["admin", "user"]).default("admin"),
+});
+
+export const updateUserInput = z.object({
+  userId: z.number().int().positive(),
+  username: usernameField.optional(),
+  name: z.string().trim().min(2).max(120).nullish(),
+  password: z
+    .string()
+    .min(8, "Password minimal 8 karakter.")
+    .max(200, "Password maksimal 200 karakter.")
+    .optional(),
+  role: z.enum(["admin", "user"]).optional(),
+});
+
 export const toggleCaptchaInput = z.object({
   enabled: z.boolean(),
 });

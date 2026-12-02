@@ -21,7 +21,12 @@ import { getSessionCookieName, getSessionCookieOptions } from "./_core/cookies";
 import { sdk } from "./_core/sdk";
 import { recordAuditLog } from "./auditLog";
 import { createRateLimiter } from "./rateLimiterFactory";
-import { getUserByOpenId, upsertUser } from "./repositories/userRepository";
+import {
+  getUserByOpenId,
+  getUserByUsername,
+  touchLastSignedIn,
+  upsertUser,
+} from "./repositories/userRepository";
 
 const scrypt = promisify(scryptCb) as (
   password: string | Buffer,
@@ -130,14 +135,23 @@ export async function verifyPassword(
 }
 
 export type LoginAttempt =
-  | { ok: true }
+  | {
+      ok: true;
+      openId: string;
+      name: string;
+      role: "admin" | "user";
+    }
   | { ok: false; reason: "rate_limited"; retryAfterMs: number }
   | { ok: false; reason: "not_configured" }
   | { ok: false; reason: "invalid_credentials" };
 
 /**
- * Core credential check. Side-effect free (no cookie, no audit) so it is
- * directly unit-testable; the route handler layers HTTP concerns on top.
+ * Core credential check. Side-effect free apart from lastSignedIn (no cookie,
+ * no audit) so it is directly unit-testable; the route handler layers HTTP
+ * concerns on top.
+ *
+ * Order: database credential → environment bootstrap credential. The env pair
+ * stays as the recovery path if the users table is empty or unreachable.
  */
 export async function attemptLocalLogin(
   input: LoginRequest,
@@ -153,17 +167,72 @@ export async function attemptLocalLogin(
     };
   }
 
-  if (!isLocalAuthEnabled()) return { ok: false, reason: "not_configured" };
+  const username = input.username.trim();
 
-  const usernameOk = timingSafeEqualString(input.username, ENV.adminUsername);
-  const passwordOk = await verifyPassword(
-    input.password,
-    ENV.adminPasswordHash
-  );
-  if (!usernameOk || !passwordOk) {
-    return { ok: false, reason: "invalid_credentials" };
+  // 1. Local user created in the admin panel.
+  let dbUser: Awaited<ReturnType<typeof getUserByUsername>> | null = null;
+  try {
+    dbUser = await getUserByUsername(username);
+  } catch (error) {
+    // Database unavailable: fall through to the env bootstrap credential so a
+    // DB outage does not lock the owner out.
+    console.warn(
+      JSON.stringify({
+        timestamp: new Date().toISOString(),
+        level: "warn",
+        component: "auth",
+        message: "username lookup failed; trying bootstrap credential",
+        error: error instanceof Error ? error.message : String(error),
+      })
+    );
   }
-  return { ok: true };
+
+  if (dbUser?.passwordHash) {
+    const passwordOk = await verifyPassword(
+      input.password,
+      dbUser.passwordHash
+    );
+    if (passwordOk) {
+      if (!dbUser.role) return { ok: false, reason: "invalid_credentials" };
+      await touchLastSignedIn(dbUser.openId);
+      return {
+        ok: true,
+        openId: dbUser.openId,
+        name: dbUser.name ?? dbUser.username ?? username,
+        role: dbUser.role,
+      };
+    }
+  }
+
+  // 2. Environment bootstrap admin.
+  if (isLocalAuthEnabled()) {
+    const usernameOk = timingSafeEqualString(username, ENV.adminUsername);
+    const passwordOk = await verifyPassword(
+      input.password,
+      ENV.adminPasswordHash
+    );
+    if (usernameOk && passwordOk) {
+      await upsertUser({
+        openId: LOCAL_ADMIN_OPEN_ID,
+        username: ENV.adminUsername.toLowerCase(),
+        name: LOCAL_ADMIN_NAME,
+        loginMethod: "local",
+        lastSignedIn: new Date(),
+        role: "admin",
+      });
+      return {
+        ok: true,
+        openId: LOCAL_ADMIN_OPEN_ID,
+        name: LOCAL_ADMIN_NAME,
+        role: "admin",
+      };
+    }
+  }
+
+  if (!dbUser && !isLocalAuthEnabled()) {
+    return { ok: false, reason: "not_configured" };
+  }
+  return { ok: false, reason: "invalid_credentials" };
 }
 
 /**
@@ -211,16 +280,8 @@ export async function handleLocalLogin(
     return;
   }
 
-  await upsertUser({
-    openId: LOCAL_ADMIN_OPEN_ID,
-    name: LOCAL_ADMIN_NAME,
-    loginMethod: "local",
-    lastSignedIn: new Date(),
-    role: "admin",
-  });
-
-  const sessionToken = await sdk.createSessionToken(LOCAL_ADMIN_OPEN_ID, {
-    name: LOCAL_ADMIN_NAME,
+  const sessionToken = await sdk.createSessionToken(result.openId, {
+    name: result.name,
     expiresInMs: SESSION_TTL_MS,
   });
 
@@ -238,7 +299,7 @@ export async function handleLocalLogin(
       : PROD_COOKIE_NAME;
   res.clearCookie(staleCookie, { path: "/" });
 
-  const admin = await getUserByOpenId(LOCAL_ADMIN_OPEN_ID);
+  const admin = await getUserByOpenId(result.openId);
   await recordAuditLog({
     actorId: admin?.id ?? null,
     action: "auth.login",

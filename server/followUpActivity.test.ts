@@ -25,6 +25,8 @@ function createContext(role: "admin" | "user" = "admin"): TrpcContext {
     user: {
       id: 42,
       openId: "clinic-admin",
+      username: null,
+      passwordHash: null,
       name: "Clinic Admin",
       email: "admin@example.com",
       loginMethod: "manus",

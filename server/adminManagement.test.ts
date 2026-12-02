@@ -31,6 +31,8 @@ function createAdminContext(userId = 1): {
   const user: AuthenticatedUser = {
     id: userId,
     openId: `admin-${userId}`,
+    username: null,
+    passwordHash: null,
     email: `admin${userId}@example.com`,
     name: `Admin ${userId}`,
     loginMethod: "manus",

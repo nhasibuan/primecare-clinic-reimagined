@@ -1,4 +1,4 @@
-import { eq, desc, count } from "drizzle-orm";
+import { eq, desc, count, sql } from "drizzle-orm";
 import { users, type InsertUser } from "../../drizzle/schema";
 import { ENV } from "../_core/env";
 import { MIN_ADMIN_COUNT_SAFE } from "@shared/const";
@@ -39,7 +39,7 @@ export async function upsertUser(user: InsertUser): Promise<void> {
     lastSignedIn: values.lastSignedIn,
     role,
   };
-  for (const field of ["name", "email", "loginMethod"] as const) {
+  for (const field of ["name", "email", "loginMethod", "username"] as const) {
     if (user[field] !== undefined) {
       values[field] = user[field] ?? null;
       updateSet[field] = user[field] ?? null;
@@ -48,7 +48,10 @@ export async function upsertUser(user: InsertUser): Promise<void> {
   await db
     .insert(users)
     .values(values)
-    .onConflictDoUpdate({ target: users.openId, set: updateSet as Partial<InsertUser> });
+    .onConflictDoUpdate({
+      target: users.openId,
+      set: updateSet as Partial<InsertUser>,
+    });
 }
 
 export async function getUserByOpenId(openId: string) {
@@ -64,9 +67,12 @@ export async function getUserByOpenId(openId: string) {
 export type UserListItem = {
   id: number;
   openId: string;
+  username: string | null;
   name: string | null;
   email: string | null;
   role: "admin" | "user";
+  /** True when a local password is set (the hash itself never leaves the DB). */
+  hasPassword: boolean;
   lastSignedIn: Date;
 };
 
@@ -74,9 +80,11 @@ export type UserListItem = {
 const USER_LIST_COLUMNS = {
   id: users.id,
   openId: users.openId,
+  username: users.username,
   name: users.name,
   email: users.email,
   role: users.role,
+  hasPassword: sql<boolean>`${users.passwordHash} is not null`,
   lastSignedIn: users.lastSignedIn,
 } as const;
 
@@ -167,4 +175,90 @@ export async function demoteUser(targetUserId: number): Promise<UserListItem> {
     .set({ role: "user" })
     .where(eq(users.id, targetUserId));
   return requireUserById(db, targetUserId);
+}
+
+// ── Local credentials ───────────────────────────────────────────────────────
+
+/** Case-insensitive username lookup. Returns the full row (incl. hash). */
+export async function getUserByUsername(username: string) {
+  const db = requireDb(await getDb());
+  const [user] = await db
+    .select()
+    .from(users)
+    .where(sql`lower(${users.username}) = ${username.trim().toLowerCase()}`)
+    .limit(1);
+  return user ?? null;
+}
+
+/** Updates lastSignedIn without touching role or credentials. */
+export async function touchLastSignedIn(openId: string): Promise<void> {
+  const db = requireDb(await getDb());
+  await db
+    .update(users)
+    .set({ lastSignedIn: new Date() })
+    .where(eq(users.openId, openId));
+}
+
+export async function createLocalUser(input: {
+  username: string;
+  name: string | null;
+  passwordHash: string;
+  role: "admin" | "user";
+}): Promise<UserListItem> {
+  const db = requireDb(await getDb());
+  const [created] = await db
+    .insert(users)
+    .values({
+      openId: `local:${input.username}`,
+      username: input.username,
+      name: input.name,
+      passwordHash: input.passwordHash,
+      loginMethod: "local",
+      role: input.role,
+    })
+    .returning({ id: users.id });
+  if (!created) throw new Error("Gagal membuat pengguna.");
+  return requireUserById(db, created.id);
+}
+
+export async function updateLocalUser(
+  id: number,
+  patch: {
+    username?: string;
+    name?: string | null;
+    passwordHash?: string;
+    role?: "admin" | "user";
+  }
+): Promise<UserListItem> {
+  const db = requireDb(await getDb());
+  const [existing] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.id, id))
+    .limit(1);
+  if (!existing) throw new Error("Pengguna tidak ditemukan.");
+
+  await db
+    .update(users)
+    .set({
+      ...(patch.username !== undefined ? { username: patch.username } : {}),
+      ...(patch.name !== undefined ? { name: patch.name } : {}),
+      ...(patch.passwordHash !== undefined
+        ? { passwordHash: patch.passwordHash }
+        : {}),
+      ...(patch.role !== undefined ? { role: patch.role } : {}),
+    })
+    .where(eq(users.id, id));
+  return requireUserById(db, id);
+}
+
+export async function deleteUserById(id: number): Promise<void> {
+  const db = requireDb(await getDb());
+  const [existing] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.id, id))
+    .limit(1);
+  if (!existing) throw new Error("Pengguna tidak ditemukan.");
+  await db.delete(users).where(eq(users.id, id));
 }
