@@ -717,6 +717,7 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `805b789` · 2026-12-02 · docs(users-ui): explain bootstrap account and how to rotate it
 - `e32582f` · 2026-12-02 · fix(users): default new accounts to the least-privilege role
 - `e398310` · 2026-12-02 · fix(auth): keep the bootstrap upsert out of attemptLocalLogin
 - `b8f1ed9` · 2026-12-02 · feat(users): create, edit and delete local accounts
@@ -724,7 +725,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `0582477` · 2026-12-01 · refactor(ui): move appointment follow-up onto the OSD operations page
 - `655a19d` · 2026-12-01 · refactor(ui): move user management to its own sidebar page; rename owner
 - `83f2256` · 2026-12-01 · fix(auth): stale plain cookie no longer shadows the \_\_Host- session
-- `1ecc44c` · 2026-12-01 · feat(ops): allow an explicitly short admin credential with --allow-short
 <!-- recent-changes:end -->
 
 ## Contributing
