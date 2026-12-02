@@ -301,8 +301,27 @@ export default function UsersAdmin() {
                   </h2>
                   <p className="mt-2 max-w-2xl text-sm leading-6 text-[#607684]">
                     Peran menentukan akses ke data pasien dan pengaturan klinik.
-                    Akun bootstrap dikelola lewat environment server.
+                    Akun bootstrap (<code>ADMIN_USERNAME</code> /{" "}
+                    <code>ADMIN_PASSWORD_HASH</code>) selalu administrator dan
+                    kredensialnya hanya bisa dirotasi dari server.
                   </p>
+                  <div className="mt-4 max-w-2xl rounded-2xl bg-[#f5fafb] p-4 text-xs leading-6 text-[#607684]">
+                    <p className="font-bold text-[#173047]">
+                      Merotasi kredensial bootstrap
+                    </p>
+                    <p className="mt-1">
+                      Di server:{" "}
+                      <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-[#173047]">
+                        node scripts/setAdminPassword.mjs --generate
+                      </code>{" "}
+                      → simpan password di password manager →{" "}
+                      <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-[#173047]">
+                        sudo systemctl restart primecare
+                      </code>
+                      . Password hanya ditampilkan sekali; akun staf sebaiknya
+                      punya akun sendiri, bukan berbagi akun bootstrap.
+                    </p>
+                  </div>
                 </div>
                 <span className="rounded-full bg-[#eaf9fb] px-3 py-1.5 text-xs font-bold text-[#007f98]">
                   {usersList?.filter(u => u.role === "admin").length ?? 0} admin
