@@ -4,7 +4,7 @@ import { createServer } from "http";
 import net from "net";
 import { createApp } from "./app";
 import { resolveListenPort } from "./listenPort";
-import { setupVite } from "./vite";
+import { serveStatic, setupVite } from "./vite";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -24,13 +24,17 @@ function isPortAvailable(port: number): Promise<boolean> {
 async function startServer() {
   validateProductionEnv();
 
-  const app = createApp({ serveClient: process.env.NODE_ENV !== "development" });
+  const app = createApp();
   const server = createServer(app);
 
   // Development serves the client through Vite's middleware (HMR needs the
-  // http server); production serves the built SPA from dist/public.
+  // http server); production serves the built SPA from dist/public. This is
+  // registered here, not in createApp(), so the serverless entry never pulls
+  // Vite or the static middleware into the function bundle.
   if (process.env.NODE_ENV === "development") {
     await setupVite(app, server);
+  } else {
+    serveStatic(app);
   }
 
   // Production never drifts to another port: the reverse proxy, the systemd

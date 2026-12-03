@@ -25,24 +25,19 @@ import { COOKIE_NAME, PROD_COOKIE_NAME } from "@shared/const";
 import { getSessionCookieName, getSessionCookieOptions } from "./cookies";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
-import { serveStatic } from "./vite";
 
-export type CreateAppOptions = {
-  /**
-   * Serve the built SPA (`dist/public`) from Express. True on the VM; false on
-   * Vercel, where the platform serves the static output and only `/api/*` and
-   * `/healthz` reach the function.
-   */
-  serveClient?: boolean;
-};
-
-export function createApp(options: CreateAppOptions = {}): Express {
+export function createApp(): Express {
   const app = express();
   // Only the loopback ingress (the Cloudflare tunnel on 127.0.0.1) is trusted
   // to set X-Forwarded-For. Trusting a hop count ("1") let a client that
   // reached the origin port directly forge its own IP and escape the per-IP
-  // rate limits and pollute the audit trail.
-  app.set("trust proxy", "loopback");
+  // rate limits and pollute the audit trail. A platform that fronts the app
+  // itself (Vercel) sets TRUST_PROXY to its hop count instead.
+  const trustProxy = process.env.TRUST_PROXY?.trim();
+  app.set(
+    "trust proxy",
+    trustProxy ? (/^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy) : "loopback"
+  );
 
   // ── Request ID for tracing ──
   app.use((req, _res, next) => {
@@ -170,8 +165,6 @@ export function createApp(options: CreateAppOptions = {}): Express {
       createContext,
     })
   );
-
-  if (options.serveClient) serveStatic(app);
 
   return app;
 }

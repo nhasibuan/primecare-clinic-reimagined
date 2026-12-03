@@ -607,12 +607,19 @@ Two startup behaviours matter operationally:
 
 ### Vercel (serverless deployment)
 
-The same Express application also runs as a Vercel function: `server/_core/app.ts`
-exports `createApp()`, `server/_core/index.ts` is the VM entry (systemd +
-Cloudflare Tunnel), and `api/index.ts` exports that same app as the handler.
-`vercel.json` builds the client with Vite, serves `dist/public` statically, and
-rewrites `/api/*`, `/healthz` and `/manus-storage/*` to the function — there is
-no second implementation to drift.
+The same Express application also runs as a Vercel function:
+`server/_core/app.ts` exports `createApp()`, `server/_core/index.ts` is the VM
+entry (systemd + Cloudflare Tunnel), and `server/vercelEntry.ts` is bundled by
+`scripts/buildVercelEntry.mjs` into `api/index.js` — the function entry.
+Bundling is required because the repo is ESM (`"type": "module"`) while the
+server code uses extensionless TS imports, which Vercel's Node builder emits
+verbatim and Node cannot resolve; the bundle inlines our modules and leaves only
+`node_modules` imports, exactly like the VM build. `vercel.json` builds the
+client with Vite, serves `dist/public` statically, and rewrites `/api/*`,
+`/healthz` and `/manus-storage/*` to the function — there is no second
+implementation to drift.
+
+Live mirror: **https://primecare-clinic-reimagined.vercel.app**
 
 ```bash
 vercel link --project primecare-clinic-reimagined   # once

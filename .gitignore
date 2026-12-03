@@ -114,3 +114,8 @@ client/public/__manus__/version.json
 .project-config.json
 .neon
 node_modules/
+.vercel
+.env*
+
+# Vercel function bundle (built by scripts/buildVercelEntry.mjs)
+api/index.js
