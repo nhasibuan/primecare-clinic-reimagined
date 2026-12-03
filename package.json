@@ -14,8 +14,12 @@
     "legacy:import": "tsx scripts/legacyImport.ts",
     "docs:verify": "node scripts/verifyReadme.mjs",
     "openrouter:smoke": "tsx scripts/openrouterSmoke.ts",
+    "cag:probe": "tsx scripts/cagLatencyProbe.ts",
     "docs:changes": "node scripts/updateReadmeChanges.mjs",
-    "audit": "pnpm audit --prod"
+    "audit": "pnpm audit --prod",
+    "paraphrase:probe": "tsx scripts/paraphraseProbe.ts",
+    "cag:asklog": "tsx scripts/askLogReport.ts",
+    "paraphrase:chain": "tsx scripts/paraphraseChainProbe.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.693.0",

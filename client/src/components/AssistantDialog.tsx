@@ -111,7 +111,7 @@ export default function AssistantDialog({
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">Asisten Jadwal</p>
           <p className="truncate text-[11px] text-white/75">
-            Jadwal poli · WITA · tanpa saran medis
+            Tanpa saran medis
           </p>
         </div>
         <button

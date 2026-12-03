@@ -24,6 +24,7 @@ import { recordAuditLog } from "../auditLog";
 import { MediaPolicyError, assertMediaUploadAllowed } from "../mediaPolicy";
 import { createRateLimiter } from "../rateLimiterFactory";
 import { saveScheduleEntry } from "../services/scheduleService";
+import { bumpPackVersion } from "../cagCache";
 import { isPrivateBucketConfigured, storagePut } from "../storage";
 import { normalizeAssetFileName, decodeMediaUpload } from "../utils/mediaUtils";
 import { adminProcedure, publicProcedure, router } from "../_core/trpc";
@@ -115,6 +116,12 @@ export const clinicRouter = router({
     .input(scheduleEntryInput)
     .mutation(async ({ ctx, input }) => {
       const result = await saveScheduleEntry(input);
+      // Invalidate the shared CAG cache: pack and answer keys embed this epoch,
+      // so a schedule edit makes every pre-edit reply unreachable without a key
+      // scan. (The deterministic engine still reads the static schedule map
+      // today; the bump only costs one recompute, and becomes load-bearing once
+      // the pack is built from the database.)
+      void bumpPackVersion();
       await recordAuditLog({
         actorId: ctx.user.id,
         action: "clinic.saveSchedule",

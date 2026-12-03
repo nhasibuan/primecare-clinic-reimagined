@@ -2,7 +2,7 @@
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.0-blue?logo=typescript)](https://www.typescriptlang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-243%20passing-brightgreen)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-295%20passing-brightgreen)](#testing)
 
 A production-hardened, full-stack TypeScript platform that runs both the public face and the daily operations of **Klinik Berkat Insani**, a healthcare clinic in Kotabaru, Kalimantan Selatan, Indonesia. A single codebase serves the marketing website, online appointment booking with layered anti-spam defenses, a WhatsApp follow-up workflow for staff, a waiting-room patient queue display, patient records management, and a complete admin CMS — all exposed through a type-safe tRPC API, persisted in Neon Postgres, shipped as one Node binary, and supervised in production by systemd units covering encrypted backups, restore drills, boot self-checks, and uptime watchdogs.
 
@@ -198,7 +198,7 @@ pnpm dev
 │   ├── clinicSchedule.ts      # Schedule validation helpers
 │   ├── turnstile.ts           # Cloudflare Turnstile CAPTCHA
 │   ├── storage.ts             # S3/Forge presigned uploads
-│   └── *.test.ts              # 20 test files (incl. README↔router contract)
+│   └── *.test.ts              # 24 test files (incl. README↔router contract)
 ├── shared/                     # Shared between client & server
 │   ├── clinicSchedule.ts      # Schedule data (single source of truth)
 │   ├── const.ts               # Constants, error messages
@@ -289,13 +289,108 @@ All endpoints are served via tRPC at `/api/trpc`.
 | Procedure            | Type     | Auth   | Description                                                            |
 | -------------------- | -------- | ------ | ---------------------------------------------------------------------- |
 | `assistant.snapshot` | query    | public | Today's open poli (WITA) + FAQ chips for the chat panel                |
-| `assistant.ask`      | mutation | public | Deterministic schedule answer (no LLM); rate-limited 30 req/min per IP |
+| `assistant.ask`      | mutation | public | Deterministic schedule answer, optionally paraphrased; 30 req/min per IP |
+
+With `REDIS_URL` set (local `redis://127.0.0.1:6379` in this deployment), the
+assistant gets a CAG cache (`server/cagCache.ts`), mirroring the Cloudflare
+Worker in `/g/sipoli`:
+
+- exact answers cached under `primecare:cag:ans:<epoch>:<date>:<sha1>`, TTL 6 h —
+  the epoch and the WITA date are in the key, so a schedule edit or midnight
+  makes stale replies unreachable without scanning keys;
+- `ask_log` as a bounded stream `primecare:cag:ask` (`MAXLEN ~ 10 000`) carrying
+  `day`, `intent`, `cached`, `llm`, `latency_ms`;
+- the knowledge pack warmed under `primecare:cag:pack:<epoch>:<date>` (TTL 5 min).
+
+Every cache call fails open to `shared/assistant/engine.ts`, so answers are
+correct with or without Redis; `assistant.ask` only gains `cached`, `llm`, and
+`model` fields. `clinic.saveSchedule` bumps `primecare:cag:pack:ver`, which
+invalidates answers by key construction. No patient or clinical data is cached.
+
+### Paraphrase layer (optional, `OPENROUTER_API_KEY`)
+
+`server/assistantParaphrase.ts` lets the model rewrite the deterministic answer;
+it never decides the facts. Measured on the free tier (2026-12-02):
+
+- **Inline budget 4 s** (`PARAPHRASE_INLINE_BUDGET_MS`). The free model answers in
+  2–8 s, so a request never waits longer than that: past the budget it returns
+  the template with `llm: "deferred"` and the in-flight call finishes in the
+  background, writing the paraphrase to the same cache key. The next patient
+  asking the same thing gets it in ~14 ms (measured) instead of waiting.
+- **Fact gate** (`paraphraseIsSafe`): numbers/times/days must be a subset of the
+  template's, polarity must survive ("tutup" may not become "buka"), and no new
+  medical vocabulary. It rejected a real hallucination during verification
+  ("…juga tersedia Minggu hingga Jumat…" — a day the template never mentioned).
+- `emergency`, `medical`, `out_of_domain`, and `fallback` intents never reach the
+  model (`llm: "skipped:intent"`).
+- Kill switch: `ASSISTANT_PARAPHRASE=off`; without `OPENROUTER_API_KEY` the
+  layer stays off entirely.
+- **Model chain.** The primary is `OPENROUTER_MODEL`; on a retryable provider
+  error (`timeout`, `rate_limit`, `unavailable`, `bad_response`) the next `:free`
+  model is tried, ordered by context length high→low from the live catalog
+  (`server/_core/openrouterCatalog.ts`, 24 h in-process cache, static snapshot as
+  fallback) and ending at `openrouter/free`. Verified: `google/gemma-4-31b-it:free`
+  (429) → `nvidia/nemotron-3-ultra:free` answered safely in 5.1 s.
+  `OPENROUTER_FALLBACK_MODELS` pins a fixed chain instead. Fact violations do
+  **not** retry another model — that would only spend more quota.
+- **No embeddings.** `output_modalities=embeddings` matches **0 of 433** catalog
+  models (free or paid), so there is no embedding endpoint to make the default; a
+  semantic cache would need its own embedding source (local ONNX multilingual
+  model, or Cloudflare Workers AI). LangCache is not provisioned on this Redis
+  Cloud account (`GET /langcache` → 404), so it is not a free option here.
+  Measure demand first with `pnpm cag:asklog` (volume, cached share, latency).
+
+### Semantic cache (Redis Stack + Workers AI, optional)
+
+`server/semanticCache.ts` adds the third CAG layer: identical wording hits the
+string cache, and a *near-duplicate* question reuses an answer already given.
+
+- Index `primecare:cag:vecidx` over `primecare:cag:vec:*` (RediSearch HNSW,
+  FLOAT32, DIM 1024, COSINE). Each entry carries `question`, `answer`, `intent`,
+  `templateHash` and lives 6 h.
+- Embeddings: Cloudflare Workers AI `@cf/baai/bge-m3` (multilingual, 1024 dims;
+  `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_AI_TOKEN`). Measured cost ≈ 0.017 neurons
+  per short question.
+- **Threshold is 0.80, not 0.92.** Measured cosine on this catalog for
+  same-answer pairs: 0.807 ("Gigi buka hari Sabtu?" vs "poli gigi hari sabtu buka
+  jam berapa?") and 0.839 ("dokter gigi sabtu buka?"); nearest different-poli
+  pair 0.559, out-of-domain 0.384. Override with `SEMANTIC_CACHE_THRESHOLD`.
+- **Cosine is not the safety net.** A hit is only served when the stored
+  `templateHash` equals the deterministic answer just computed, so a vector match
+  can never change poli, day, or hours — the score only decides whether the
+  existing *wording* is worth reusing.
+- Everything fails open: no token, no Redis module, or a slow embedding call
+  means "no semantic hit" and the request takes the normal path.
+- Ops prerequisites: `redis-stack-server` (plain `redis-server` 6.x has no search
+  module, so vector index creation and KNN search are unavailable) and a Workers AI API token. The
+  `cf` CLI OAuth token works for ad-hoc calls but expires within the hour, so it
+  is not a production credential.
+
+> **Status (2026-12-03).** Live on this host: `redis-stack-server` 7.4.0-v8 on
+> `127.0.0.1:6379` (loopback, 128 MB, no persistence; the plain `redis-server`
+> 6.0.16 unit is disabled) and Workers AI `@cf/baai/bge-m3`. Measured in
+> production: a fresh paraphrase costs **3–4 s**, the same answer asked another
+> way is served in **0.14–0.19 s** with `llm: "semantic"`; `pnpm cag:asklog`
+> shows the split (`ok` / `deferred` / `semantic`).
+
+> **Why a local instance (measured 2026-12-02).** The Redis Cloud Essentials
+> database is pinned to `us-east-1`: RTT from this host is **242 ms**
+> (`pnpm cag:probe`), which made the six-command rate limiter take **~1.47 s per
+> call** and a cached answer ~240 ms — worse than the in-memory limiter and the
+> CPU-only engine they replaced. Redis therefore runs on the VM itself
+> (`redis-stack-server` 7.4.0-v8 since the semantic layer needs RediSearch;
+> loopback only, `maxmemory 128mb`, no persistence): limiter 3 ms, cache
+> reads/writes 0–3 ms, and the Cloud database stays available
+> for control-plane work and the MCP server. Re-run `pnpm cag:probe` after any
+> change to `REDIS_URL`.
 
 ### OpenRouter (optional LLM layer)
 
 `server/_core/openrouter.ts` wraps the official `openai` SDK pointed at
 `https://openrouter.ai/api/v1` (OpenRouter's documented TypeScript path). It is
-**not** on the request path of `assistant.ask`: the schedule stays deterministic.
+**not** authoritative: `assistant.ask` computes the answer deterministically and
+may only hand that sentence to the model for a rewrite (`server/assistantParaphrase.ts`,
+budgeted at 4 s and gated by `paraphraseIsSafe`).
 
 ```bash
 export OPENROUTER_API_KEY=sk-or-v1-...   # https://openrouter.ai/keys — never commit
@@ -304,9 +399,13 @@ pnpm openrouter:smoke "Balas satu kalimat: jam buka Poli Gigi?"
 
 - Fail-fast `OpenRouterError` codes: `missing_key`, `auth`, `credits`,
   `rate_limit`, `unavailable`, `timeout`, `bad_response`, `request`.
-- SDK retries 408/429/5xx twice with backoff; calls time out after 30 s.
-- Any LLM text used for patient-facing answers must still pass
-  `validateAgainstPack()` in `shared/assistant/engine.ts` before display.
+- Free `:free` variants are capped at **20 req/min and 50 req/day** (1 000/day
+  after a $10 top-up) and failed attempts count toward the cap — that is why the
+  paraphrase chain only walks on provider errors and never on a fact rejection.
+- SDK retries 408/429/5xx twice with backoff; calls time out after 30 s. The
+  assistant passes `maxRetries: 0` so a request path never retries.
+- Reasoning-capable free models return empty content below ~400 `max_tokens`
+  (measured: 180 → `bad_response`); the paraphrase layer budgets 400.
 
 ### System
 
@@ -462,10 +561,13 @@ pnpm docs:verify   # Fail when README claims drift from the codebase
 pnpm docs:changes  # Regenerate the README "Recent Changes" block
 ```
 
-**212 tests passing (1 skipped) across 24 test files**, covering:
+**295 tests passing (1 skipped) across 33 test files**, covering:
 
 - Role resolution and admin management logic
 - Rate limiter behavior (window expiry, eviction; in-memory and Redis sorted-set)
+- Assistant CAG cache (epoch/date keying, TTLs, fail-open, degradation breaker)
+- Paraphrase fact gate (invented times/days, polarity flips, new medical advice) and inline-budget deferral
+- Semantic cache guard (template-hash match, similarity floor, fail-open) and Workers AI embeddings
 - Appointment request validation (honeypot, note normalization, rate limits)
 - CAPTCHA verification (Turnstile token + secret resolution)
 - WhatsApp follow-up constraints, message metrics, and activity tracking
@@ -619,7 +721,7 @@ A codebase verification pass was executed against the live repository on **2026-
 
 | Claim / Specification                      | Target in Codebase                          | Verification Method                                                                   |     Status      | Notes                                                                                                                                                                                                                                                                                                                                        |
 | ------------------------------------------ | ------------------------------------------- | ------------------------------------------------------------------------------------- | :-------------: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Unit & Integration Tests**               | 243 passing, 1 skipped (29 files)           | `vitest run`                                                                          | ✅ **Verified** | 243 passed, 1 skipped across 29 test files, in ~12.1s (2026-11-29 re-run).                                                                                                                                                                                                                                                                   |
+| **Unit & Integration Tests**               | 295 passing, 1 skipped (33 files)           | `vitest run`                                                                          | ✅ **Verified** | 295 passed, 1 skipped across 33 test files, in 16–33 s depending on load (2026-12-02 re-runs).                                                                                                                                                                                                                                                                   |
 | **Type Checking**                          | Strict TypeScript 7                         | `tsc --noEmit`                                                                        | ✅ **Verified** | 0 errors across frontend and backend modules.                                                                                                                                                                                                                                                                                                |
 | **Production Build**                       | Client + Server bundles                     | `pnpm build`                                                                          | ✅ **Verified** | Vite client bundle (`dist/public/`) and esbuild ESM server (`dist/index.js`) generate cleanly.                                                                                                                                                                                                                                               |
 | **Database Schema**                        | 12 Postgres tables                          | `drizzle/schema.ts`                                                                   | ✅ **Verified** | Exactly 12 tables: `users`, `clinic_profiles`, `clinicians` (deprecated), `services`, `media_assets`, `appointment_requests`, `whatsapp_follow_up_activities`, `whatsapp_signature_templates`, `queue_entries`, `opening_schedules` (deprecated), `osd_settings`, `audit_logs`.                                                              |

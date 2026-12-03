@@ -55,6 +55,8 @@ export type ChatParams = {
   temperature?: number;
   /** Per-request timeout; the SDK is built for slow free-tier queues. */
   timeoutMs?: number;
+  /** Per-request retry override; request-path callers pass 0 to bound latency. */
+  maxRetries?: number;
 };
 
 export type ChatUsage = {
@@ -192,6 +194,9 @@ export async function chat(
   const client = deps.client ?? getClient(apiKey);
   const model = params.model?.trim() || resolveModel(env);
   const startedAt = Date.now();
+  const requestOptions: { timeout?: number; maxRetries?: number } = {};
+  if (params.timeoutMs !== undefined) requestOptions.timeout = params.timeoutMs;
+  if (params.maxRetries !== undefined) requestOptions.maxRetries = params.maxRetries;
 
   try {
     const completion = await client.chat.completions.create(
@@ -205,7 +210,7 @@ export async function chat(
           ? { temperature: params.temperature }
           : {}),
       },
-      params.timeoutMs ? { timeout: params.timeoutMs } : undefined
+      Object.keys(requestOptions).length > 0 ? requestOptions : undefined
     );
 
     const choice = completion.choices?.[0];
