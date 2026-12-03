@@ -118,4 +118,4 @@ node_modules/
 .env*
 
 # Vercel function bundle (built by scripts/buildVercelEntry.mjs)
-api/index.js
+api/_bundle.js

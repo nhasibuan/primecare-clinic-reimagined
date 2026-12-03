@@ -11,7 +11,7 @@ import { build } from "esbuild";
 
 await build({
   entryPoints: ["server/vercelEntry.ts"],
-  outfile: "api/index.js",
+  outfile: "api/_bundle.js",
   bundle: true,
   platform: "node",
   format: "esm",
