@@ -858,6 +858,7 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `768f83e` · 2026-12-03 · fix(deploy): commit a Vercel function shim so the path resolves pre-build
 - `bc48781` · 2026-12-03 · fix(deploy): bundle the Vercel function entry
 - `28d509f` · 2026-12-03 · feat(deploy): run the same Express app on Vercel
 - `4eca8b0` · 2026-12-03 · feat(assistant): Redis CAG cache, LLM paraphrase and semantic cache
@@ -865,7 +866,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `805b789` · 2026-12-02 · docs(users-ui): explain bootstrap account and how to rotate it
 - `e32582f` · 2026-12-02 · fix(users): default new accounts to the least-privilege role
 - `e398310` · 2026-12-02 · fix(auth): keep the bootstrap upsert out of attemptLocalLogin
-- `b8f1ed9` · 2026-12-02 · feat(users): create, edit and delete local accounts
 <!-- recent-changes:end -->
 
 ## Contributing
