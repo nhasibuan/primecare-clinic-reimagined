@@ -605,6 +605,38 @@ Two startup behaviours matter operationally:
 - **Port discipline**: production binds `PORT` (default 3000) or **refuses to start** (`server/_core/listenPort.ts`). Development alone scans forward for a free port. Silently binding another port would leave the reverse proxy and the deploy health check talking to a _previous_ process — a false-green deploy that serves nothing.
 - **Exit codes**: a failed startup logs one structured `component: "startup"` line and exits non-zero, so systemd's restart policy and the post-boot self-check both see a real failure instead of a clean-looking shutdown.
 
+### Vercel (serverless deployment)
+
+The same Express application also runs as a Vercel function: `server/_core/app.ts`
+exports `createApp()`, `server/_core/index.ts` is the VM entry (systemd +
+Cloudflare Tunnel), and `api/index.ts` exports that same app as the handler.
+`vercel.json` builds the client with Vite, serves `dist/public` statically, and
+rewrites `/api/*`, `/healthz` and `/manus-storage/*` to the function — there is
+no second implementation to drift.
+
+```bash
+vercel link --project primecare-clinic-reimagined   # once
+vercel --prod
+```
+
+What differs from the VM deployment:
+
+- **No loopback Redis.** Leave `REDIS_URL` unset: rate limiting falls back to the
+  in-process limiter and the CAG caches become no-ops (every layer fails open by
+  design). Point it at a managed Redis in the function's region to restore them.
+- **No systemd units.** The watchdog, monthly restore drill, boot self-check and
+  backup timers remain on the VM; Vercel Cron can only call HTTP routes.
+- **Environment is mandatory.** Every variable `validateProductionEnv()` checks
+  (`DATABASE_URL`, `JWT_SECRET` ≥ 32 chars, a PII key, the storage settings, an
+  admin identity) must exist in the project's environment or the function
+  refuses to boot.
+- **No Cloudflare Tunnel needed**: Vercel terminates TLS and serves the domain
+  itself, so `cloudflared` and the `www` redirect stay on the VM path only.
+
+The VM remains the production deployment (it owns the systemd timers, the tunnel
+and the local Redis); the Vercel project is the serverless mirror of the same
+code.
+
 ### Production Operations (systemd)
 
 The `deploy/` directory ships production systemd units — the app is supervised, backed up, and self-checked without manual intervention:
