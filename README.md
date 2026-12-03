@@ -851,6 +851,7 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `28d509f` · 2026-12-03 · feat(deploy): run the same Express app on Vercel
 - `4eca8b0` · 2026-12-03 · feat(assistant): Redis CAG cache, LLM paraphrase and semantic cache
 - `a360622` · 2026-12-02 · docs: test count reflects the conditional Turnstile-skip run
 - `805b789` · 2026-12-02 · docs(users-ui): explain bootstrap account and how to rotate it
@@ -858,7 +859,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `e398310` · 2026-12-02 · fix(auth): keep the bootstrap upsert out of attemptLocalLogin
 - `b8f1ed9` · 2026-12-02 · feat(users): create, edit and delete local accounts
 - `b761b9b` · 2026-12-01 · chore(quality): due-diligence pass on the admin refactor
-- `0582477` · 2026-12-01 · refactor(ui): move appointment follow-up onto the OSD operations page
 <!-- recent-changes:end -->
 
 ## Contributing
