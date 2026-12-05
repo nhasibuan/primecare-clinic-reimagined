@@ -236,6 +236,21 @@ export function safeRedirectTarget(raw: string | undefined | null): string {
   return raw;
 }
 
+/**
+ * Stable local identity for an Auth0 subject.
+ *
+ * `users.openId` is 64 characters wide and an Auth0 `sub` can be longer than
+ * that (a social connection subject carries the provider id in full). Anything
+ * over the column width is replaced by a hash of the subject: still stable, so
+ * the same person keeps one row, and it can never fail an insert at the moment
+ * someone is trying to log in.
+ */
+export function openIdForSubject(sub: string): string {
+  const direct = `auth0:${sub}`;
+  if (direct.length <= 64) return direct;
+  return `auth0:${createHash("sha256").update(sub).digest("hex").slice(0, 48)}`;
+}
+
 const cookieOptions = (req: Request) => ({
   ...getSessionCookieOptions(req),
   httpOnly: true,
@@ -332,7 +347,7 @@ export function registerAuth0Routes(app: Express): void {
         return;
       }
 
-      const openId = `auth0:${identity.sub}`;
+      const openId = openIdForSubject(identity.sub);
       await upsertUser({
         openId,
         name: identity.name ?? identity.email ?? "Staff",

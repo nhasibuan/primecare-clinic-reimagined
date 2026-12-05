@@ -10,6 +10,7 @@ import {
   exchangeCode,
   fetchIdentity,
   isAllowedIdentity,
+  openIdForSubject,
   pkcePair,
   safeRedirectTarget,
   type Auth0Config,
@@ -150,6 +151,21 @@ describe("state cookie", () => {
     expect(
       decodeStateCookie(Buffer.from('{"n":"/admin","s":"short","v":"x"}').toString("base64url"))
     ).toBeNull();
+  });
+});
+
+describe("openIdForSubject", () => {
+  it("keeps a normal subject readable", () => {
+    expect(openIdForSubject("auth0|64f0a1b2c3d4")).toBe("auth0:auth0|64f0a1b2c3d4");
+  });
+
+  it("hashes a subject that cannot fit the 64-character column", () => {
+    const long = `google-oauth2|${"9".repeat(80)}`;
+    const openId = openIdForSubject(long);
+    expect(openId.length).toBeLessThanOrEqual(64);
+    expect(openId).toMatch(/^auth0:[0-9a-f]{48}$/);
+    // Stable across calls, so the same person keeps one row.
+    expect(openIdForSubject(long)).toBe(openId);
   });
 });
 
