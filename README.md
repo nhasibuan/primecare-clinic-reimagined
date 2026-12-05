@@ -2,7 +2,7 @@
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.0-blue?logo=typescript)](https://www.typescriptlang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-307%20passing-brightgreen)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-321%20passing-brightgreen)](#testing)
 
 A production-hardened, full-stack TypeScript platform that runs both the public face and the daily operations of **Klinik Berkat Insani**, a healthcare clinic in Kotabaru, Kalimantan Selatan, Indonesia. A single codebase serves the marketing website, online appointment booking with layered anti-spam defenses, a WhatsApp follow-up workflow for staff, a waiting-room patient queue display, patient records management, and a complete admin CMS — all exposed through a type-safe tRPC API, persisted in Neon Postgres, shipped as one Node binary, and supervised in production by systemd units covering encrypted backups, restore drills, boot self-checks, and uptime watchdogs.
 
@@ -79,7 +79,7 @@ flowchart TD
 
     subgraph Data["Data Layer"]
         Drizzle["Drizzle ORM"]
-        Postgres[("Neon Postgres<br/>12 tables")]
+        Postgres[("Neon Postgres<br/>13 tables")]
         S3["S3 / Forge Storage"]
     end
 
@@ -205,7 +205,7 @@ pnpm dev
 │   ├── _core/errors.ts        # Error class hierarchy
 │   └── types.ts               # Re-exported schema types
 ├── drizzle/                    # Database schema & migrations
-│   ├── schema.ts              # Full Postgres schema (12 tables)
+│   ├── schema.ts              # Full Postgres schema (13 tables)
 │   ├── 0000–0009*.sql         # Migration files
 │   └── meta/                  # Migration metadata
 ├── deploy/                     # Production systemd units
@@ -431,7 +431,7 @@ pnpm openrouter:smoke "Balas satu kalimat: jam buka Poli Gigi?"
 
 ## Database Schema
 
-12 Postgres tables (`clinicians` and `opening_schedules` are deprecated — retained for migration compatibility):
+13 Postgres tables (`clinicians` and `opening_schedules` are deprecated — retained for migration compatibility):
 
 ```mermaid
 erDiagram
@@ -561,7 +561,7 @@ pnpm docs:verify   # Fail when README claims drift from the codebase
 pnpm docs:changes  # Regenerate the README "Recent Changes" block
 ```
 
-**307 tests passing (1 skipped) across 34 test files**, covering:
+**321 tests passing (1 skipped) across 37 test files**, covering:
 
 - Role resolution and admin management logic
 - Rate limiter behavior (window expiry, eviction; in-memory and Redis sorted-set)
@@ -600,6 +600,47 @@ Both carry `runtime` (`"vps"` or `"vercel"`) and `build` (the commit from `GIT_S
 ```bash
 curl -s https://example.com/livez | jq -r .runtime   # vps  → primary
 curl -s https://example.com/healthz | jq -r .build   # abc123 → matches the deploy
+```
+
+### Failover and monitoring
+
+Two endpoints and two backups, each doing one job:
+
+| Layer | What it is | Job |
+| --- | --- | --- |
+| **Primary** | This VM, behind the Cloudflare Tunnel (no public IP, no open HTTP port) | serve everything |
+| **Backup (writes)** | `primecare-clinic-reimagined.vercel.app`, same code and the same Neon database | keep accepting appointment submissions while the VM is down |
+| **Fallback (reads)** | `primecare-fallback.pages.dev` — one static page, no API, no data | tell the visitor what is happening and hand them WhatsApp |
+
+**A retried submission is stored once.** The browser generates an idempotency key per attempt (`client/src/lib/idempotency.ts`) and reuses it if the request has to be sent again; the server stores it under a unique index and returns the existing row with `duplicate: true` instead of writing a second request. That covers the timeout-then-retry case — the exact case a failover creates — and a patient double-tapping the button.
+
+**The limiter follows the runtime.** On the VM it is the shared Redis window (3 ms loopback). A serverless function has no loopback Redis, so `server/postgresRateLimiter.ts` keeps the counter in `rate_limit_hits` — one row per key per fixed window, bumped with an atomic upsert, pruned by the limiter itself. Without it, three submissions per process would be no limit at all once the platform runs several warm instances. The fixed window allows a boundary burst of up to 2× the limit; the CAPTCHA and honeypot sit in front of it.
+
+**Monitors (UptimeRobot, free plan, alerts by email):**
+
+| Monitor | Target | Alerts when |
+| --- | --- | --- |
+| situs hidup | `/livez`, keyword `"ok":true` | the keyword is missing |
+| masih di VPS | `/livez`, keyword `"runtime":"vps"` | traffic is being served by the backup |
+| backup hidup | `…vercel.app/livez` | the backup itself is down |
+| halaman utama | `/` | the page stops answering |
+| database | `/healthz` — every **60 minutes**, not 5 | deep check fails (503) |
+
+The database monitor is slow on purpose: each probe wakes Neon, and the free plan's 100 CU-hours do not survive a five-minute poll.
+
+**Drill (monthly).** Stop the app, not the tunnel, and watch the backup take over:
+
+```bash
+systemctl stop primecare
+curl -s https://example.com/livez | jq -r .runtime      # vps  → nothing, connection fails
+curl -s https://primecare-clinic-reimagined.vercel.app/livez | jq -r .runtime   # vercel
+systemctl start primecare
+```
+
+To refresh the static fallback after editing `fallback-site/`:
+
+```bash
+pnpm fallback:deploy
 ```
 
 ### Build
@@ -776,10 +817,10 @@ A codebase verification pass was executed against the live repository on **2026-
 
 | Claim / Specification                      | Target in Codebase                          | Verification Method                                                                   |     Status      | Notes                                                                                                                                                                                                                                                                                                                                        |
 | ------------------------------------------ | ------------------------------------------- | ------------------------------------------------------------------------------------- | :-------------: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Unit & Integration Tests**               | 307 passing, 1 skipped (34 files)           | `vitest run`                                                                          | ✅ **Verified** | 307 passed, 1 skipped across 34 test files, in ~19 s (2026-12-04 re-run).                                                                                                                                                                                                                                                                   |
+| **Unit & Integration Tests**               | 321 passing, 1 skipped (37 files)           | `vitest run`                                                                          | ✅ **Verified** | 321 passed, 1 skipped across 37 test files, in ~19 s (2026-12-04 re-run).                                                                                                                                                                                                                                                                   |
 | **Type Checking**                          | Strict TypeScript 7                         | `tsc --noEmit`                                                                        | ✅ **Verified** | 0 errors across frontend and backend modules.                                                                                                                                                                                                                                                                                                |
 | **Production Build**                       | Client + Server bundles                     | `pnpm build`                                                                          | ✅ **Verified** | Vite client bundle (`dist/public/`) and esbuild ESM server (`dist/index.js`) generate cleanly.                                                                                                                                                                                                                                               |
-| **Database Schema**                        | 12 Postgres tables                          | `drizzle/schema.ts`                                                                   | ✅ **Verified** | Exactly 12 tables: `users`, `clinic_profiles`, `clinicians` (deprecated), `services`, `media_assets`, `appointment_requests`, `whatsapp_follow_up_activities`, `whatsapp_signature_templates`, `queue_entries`, `opening_schedules` (deprecated), `osd_settings`, `audit_logs`.                                                              |
+| **Database Schema**                        | 13 Postgres tables                          | `drizzle/schema.ts`                                                                   | ✅ **Verified** | Exactly 13 tables: `users`, `clinic_profiles`, `clinicians` (deprecated), `services`, `media_assets`, `appointment_requests`, `whatsapp_follow_up_activities`, `whatsapp_signature_templates`, `queue_entries`, `opening_schedules` (deprecated), `osd_settings`, `audit_logs`, `rate_limit_hits`.                                                              |
 | **tRPC API Procedures**                    | 40 API procedures (37 domain + 3 system)    | `server/routers/`                                                                     | ✅ **Verified** | 37 procedures across 8 domain sub-routers (`schedule`, `captcha`, `auth`, `appointments`, `clinic`, `queue`, `admin`, `assistant`) plus the system router (`health`, `notifyOwner`, `rateLimiterStatus`). Counted from the assembled `appRouter` and asserted against this table by `server/readmeFacts.test.ts`.                            |
 | **Rate Limiter Design**                    | Pluggable interface, fail-over degradation  | `server/rateLimiter.ts`, `server/redisRateLimiter.ts`, `server/rateLimiterFactory.ts` | ✅ **Verified** | In-memory **true sliding window** (per-key event logs, bounded memory, LRU-style eviction) plus a Redis sorted-set adapter sharing identical semantics; `REDIS_URL` selects the distributed one via the factory, which keeps the local limiter as its fail-over target — a Redis outage degrades the quota's _scope_, never its _existence_. |
 | **Security Headers**                       | CSP, HSTS, X-Frame-Options                  | `server/_core/index.ts`                                                               | ✅ **Verified** | Hardened custom middleware enforcing zero iframe embedding, strict CSP, and nosniff.                                                                                                                                                                                                                                                         |

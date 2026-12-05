@@ -13,6 +13,7 @@ export type AppointmentRequestInput = {
   preferredDate: string;
   preferredTime?: string | null;
   note?: string | null;
+  idempotencyKey?: string | null;
 };
 
 export type WhatsAppFollowUpActivityInput = {
@@ -60,6 +61,58 @@ function decryptAppointmentPii<T extends Partial<PiiRecord>>(row: T): T {
   return { ...row, ...decryptPiiFields(pii as PiiRecord) };
 }
 
+/** Minimal slice of the Drizzle client this module needs — lets tests pass a fake. */
+export type IdempotentInsertClient = {
+  insert: (table: typeof appointmentRequests) => {
+    values: (values: Record<string, unknown>) => {
+      onConflictDoNothing: (config: { target: unknown }) => {
+        returning: (selection: unknown) => Promise<Array<{ id: number }>>;
+      };
+    };
+  };
+  select: (selection?: unknown) => {
+    from: (table: typeof appointmentRequests) => {
+      where: (condition: unknown) => {
+        limit: (count: number) => Promise<Array<{ id: number }>>;
+      };
+    };
+  };
+};
+
+/**
+ * Inserts a request unless the idempotency key is already stored.
+ *
+ * Returns `created: false` with the existing row id on a retry, so a submission
+ * that timed out on the primary and was retried against the backup — or by an
+ * impatient patient double-tapping — produces one record, not two.
+ */
+export async function insertIdempotentAppointment(
+  db: IdempotentInsertClient,
+  values: Record<string, unknown>
+): Promise<{ id: number; created: boolean }> {
+  const [inserted] = await db
+    .insert(appointmentRequests)
+    .values(values)
+    .onConflictDoNothing({ target: appointmentRequests.idempotencyKey })
+    .returning({ id: appointmentRequests.id });
+
+  if (inserted) return { id: inserted.id, created: true };
+
+  // Conflict: the key exists. Read the row it belongs to.
+  const [existing] = await db
+    .select({ id: appointmentRequests.id })
+    .from(appointmentRequests)
+    .where(eq(appointmentRequests.idempotencyKey, values.idempotencyKey as string))
+    .limit(1);
+
+  if (!existing) {
+    throw new Error(
+      "Insert conflicted on the idempotency key but no row matched it."
+    );
+  }
+  return { id: existing.id, created: false };
+}
+
 export async function createAppointmentRequest(input: AppointmentRequestInput) {
   const db = requireDb(await getDb());
   const safeInput = encryptAppointmentPii({
@@ -67,12 +120,12 @@ export async function createAppointmentRequest(input: AppointmentRequestInput) {
     note: input.note ?? null,
     preferredTime: input.preferredTime ?? null,
     consentedAt: new Date(),
+    idempotencyKey: input.idempotencyKey ?? null,
   });
-  const [inserted] = await db
-    .insert(appointmentRequests)
-    .values(safeInput)
-    .returning({ id: appointmentRequests.id });
-  return { id: inserted.id };
+  return insertIdempotentAppointment(
+    db as unknown as IdempotentInsertClient,
+    safeInput as unknown as Record<string, unknown>
+  );
 }
 
 export async function getAppointmentRequests() {

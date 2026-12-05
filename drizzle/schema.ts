@@ -1,12 +1,15 @@
 import {
+  bigint,
   boolean,
   index,
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   serial,
   text,
   timestamp,
+  uniqueIndex,
   varchar,
 } from "drizzle-orm/pg-core";
 
@@ -183,12 +186,40 @@ export const appointmentRequests = pgTable(
     agama: varchar("agama", { length: 50 }),
     email: varchar("email", { length: 400 }),
     instagramUrl: varchar("instagramUrl", { length: 255 }),
+    // Retry token from the browser. Unique when present, so a submission that
+    // timed out and was retried — including on the backup deployment — lands
+    // once. Nullable because admin-created and scripted rows have no token,
+    // and Postgres allows any number of NULLs in a unique index.
+    idempotencyKey: varchar("idempotencyKey", { length: 64 }),
   },
   table => [
     index("appointment_requests_status_created_idx").on(
       table.status,
       table.createdAt
     ),
+    uniqueIndex("appointment_requests_idempotency_key_idx").on(
+      table.idempotencyKey
+    ),
+  ]
+);
+
+/**
+ * Shared counters for the serverless rate limiter (see
+ * server/postgresRateLimiter.ts). One row per namespace + key + fixed window;
+ * pruned opportunistically by the limiter itself, so no cron job is needed.
+ */
+export const rateLimitHits = pgTable(
+  "rate_limit_hits",
+  {
+    namespace: varchar("namespace", { length: 64 }).notNull(),
+    bucketKey: varchar("bucketKey", { length: 200 }).notNull(),
+    windowStart: bigint("windowStart", { mode: "number" }).notNull(),
+    count: integer("count").default(0).notNull(),
+  },
+  table => [
+    primaryKey({
+      columns: [table.namespace, table.bucketKey, table.windowStart],
+    }),
   ]
 );
 

@@ -104,6 +104,12 @@ export const appointmentInput = z.object({
   /** Honeypot field — must be absent or empty. */
   website: z.string().max(255).optional(),
   captchaToken: z.string().trim().max(2048).optional(),
+  /**
+   * Client-generated retry token. A submission that times out may already have
+   * been written — the same key makes the retry return that row instead of
+   * creating a second request. Optional: older clients and scripts still work.
+   */
+  idempotencyKey: z.uuid().optional(),
 });
 
 export const updatePatientDataInput = z.object({

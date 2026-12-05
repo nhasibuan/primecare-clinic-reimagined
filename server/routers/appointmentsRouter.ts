@@ -126,9 +126,17 @@ export const appointmentsRouter = router({
         preferredDate: input.preferredDate,
         preferredTime: `${input.preferredHour}:${input.preferredMinute} ${input.preferredPeriod}`,
         note: normalizeAppointmentNote(input.note),
+        idempotencyKey: input.idempotencyKey ?? null,
       });
 
-      return { success: true, requestId: request.id } as const;
+      // `duplicate` is true when this exact submission was already stored
+      // (retry after a timeout, or a double-tap). The patient still sees
+      // success — the request is recorded once, which is what matters.
+      return {
+        success: true,
+        requestId: request.id,
+        duplicate: !request.created,
+      } as const;
     }),
 
   /**

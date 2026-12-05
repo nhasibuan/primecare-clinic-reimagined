@@ -19,6 +19,7 @@
 
 import { ENV } from "./_core/env";
 import type { RedisLike } from "./redisRateLimiter";
+import type { SqlExecutor } from "./postgresRateLimiter";
 import { notifyLimiterDegraded } from "./rateLimiterAlerts";
 import {
   recordLimiterDegradation,
@@ -68,6 +69,51 @@ export function createRateLimiter(
   const wrapper = new DelegatingRateLimiter(localLimiter);
 
   if (!ENV.redisUrl) {
+    // Serverless: no loopback Redis, and per-instance memory means the limit
+    // is effectively multiplied by the number of warm instances. Share the
+    // counter through the database the app already talks to.
+    if (process.env.VERCEL) {
+      void (async () => {
+        try {
+          const [{ PostgresRateLimiter }, { getDb, requireDb }] =
+            await Promise.all([
+              import("./postgresRateLimiter"),
+              import("./db"),
+            ]);
+          const exec: SqlExecutor = async query => {
+            const db = requireDb(await getDb());
+            const result = await db.execute(query);
+            const rows = Array.isArray(result)
+              ? (result as Array<Record<string, unknown>>)
+              : ((result as { rows?: Array<Record<string, unknown>> }).rows ?? []);
+            return { rows };
+          };
+          wrapper.upgradeTo(new PostgresRateLimiter(exec, config, name));
+          setLimiterBackend(name, "postgres");
+          console.log(
+            JSON.stringify({
+              timestamp: new Date().toISOString(),
+              level: "info",
+              component: "rateLimiter",
+              message: `Shared rate limiting enabled via Postgres (limiter=${name}).`,
+            })
+          );
+        } catch (error) {
+          // Keep the in-memory limiter rather than fail open silently.
+          recordLimiterDegradation(name);
+          console.warn(
+            JSON.stringify({
+              timestamp: new Date().toISOString(),
+              level: "warn",
+              component: "rateLimiter",
+              message: `Postgres limiter could not be initialised; keeping in-memory rate limiting (limiter=${name}).`,
+              error: error instanceof Error ? error.message : "Unknown",
+            })
+          );
+        }
+      })();
+      return wrapper;
+    }
     return wrapper;
   }
 

@@ -1,0 +1,2 @@
+ALTER TABLE "appointment_requests" ADD COLUMN "idempotencyKey" varchar(64);--> statement-breakpoint
+CREATE UNIQUE INDEX "appointment_requests_idempotency_key_idx" ON "appointment_requests" USING btree ("idempotencyKey");

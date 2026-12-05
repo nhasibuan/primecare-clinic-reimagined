@@ -8,7 +8,7 @@
  * operational telemetry, not billing data.
  */
 
-export type LimiterBackend = "memory" | "redis";
+export type LimiterBackend = "memory" | "redis" | "postgres";
 
 export interface LimiterStats {
   /** Limiter name as passed to `createRateLimiter` (e.g. "appointments:create"). */

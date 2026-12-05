@@ -6,6 +6,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { trpc } from "@/lib/trpc";
+import { newIdempotencyKey } from "@/lib/idempotency";
 import {
   CalendarDays,
   MessageCircle,
@@ -338,6 +339,9 @@ export default function AppointmentRequestDialog({
     useState<ScheduleValidationResult | null>(null);
   const captchaPanelRef = useRef<HTMLDivElement>(null);
   const fallbackQaHasRunRef = useRef(false);
+  // One retry token per attempt: reused if the submit has to be sent again,
+  // cleared after success so the next patient submission gets a fresh one.
+  const idempotencyKeyRef = useRef<string | null>(null);
 
   const createRequest = trpc.appointments.create.useMutation({
     onSuccess: () => {
@@ -345,6 +349,7 @@ export default function AppointmentRequestDialog({
       setCaptchaToken("");
       setCaptchaVersion(current => current + 1);
       setTimeValidation(null);
+      idempotencyKeyRef.current = null;
       if (isDevelopmentFallbackQa) return;
       onOpenChange(false);
       toast.success("Permintaan kunjungan sudah dikirim.", {
@@ -418,10 +423,12 @@ export default function AppointmentRequestDialog({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    idempotencyKeyRef.current ??= newIdempotencyKey();
     createRequest.mutate({
       ...form,
       consent: true,
       captchaToken: captchaToken || undefined,
+      idempotencyKey: idempotencyKeyRef.current,
     } as Parameters<typeof createRequest.mutate>[0]);
   };
 

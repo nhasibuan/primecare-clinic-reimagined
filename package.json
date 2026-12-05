@@ -20,7 +20,8 @@
     "paraphrase:probe": "tsx scripts/paraphraseProbe.ts",
     "cag:asklog": "tsx scripts/askLogReport.ts",
     "paraphrase:chain": "tsx scripts/paraphraseChainProbe.ts",
-    "vercel:function": "node scripts/buildVercelEntry.mjs"
+    "vercel:function": "node scripts/buildVercelEntry.mjs",
+    "fallback:deploy": "wrangler pages deploy fallback-site --project-name primecare-fallback --branch main"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.693.0",
