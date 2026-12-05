@@ -190,6 +190,26 @@ export async function getUserByUsername(username: string) {
   return user ?? null;
 }
 
+/**
+ * Is this address already an admin in the users table?
+ *
+ * Used by the Auth0 allowlist so a colleague can be granted SSO by editing
+ * their admin row instead of touching environment variables and restarting.
+ * Only rows that are already admins count: the lookup can never promote
+ * anyone, it only recognises an existing decision.
+ */
+export async function isAdminEmail(email: string): Promise<boolean> {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return false;
+  const db = requireDb(await getDb());
+  const [row] = await db
+    .select({ role: users.role })
+    .from(users)
+    .where(sql`lower(${users.email}) = ${normalized}`)
+    .limit(1);
+  return row?.role === "admin";
+}
+
 /** Updates lastSignedIn without touching role or credentials. */
 export async function touchLastSignedIn(openId: string): Promise<void> {
   const db = requireDb(await getDb());

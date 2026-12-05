@@ -32,6 +32,7 @@ import { sdk } from "./_core/sdk";
 import { recordAuditLog } from "./auditLog";
 import { getClientIp } from "./appointmentRequest";
 import { upsertUser } from "./repositories/userRepository";
+import { isAdminEmail } from "./repositories/userRepository";
 
 /** Host-only, so it cannot be set by a sibling subdomain. */
 export const AUTH0_STATE_COOKIE = "__Host-auth0_state";
@@ -304,7 +305,20 @@ export function registerAuth0Routes(app: Express): void {
       });
       const identity = await fetchIdentity(config, accessToken);
 
-      if (!isAllowedIdentity(config, identity)) {
+      // Env allowlist first (cheap, no I/O); then an existing admin row, so a
+      // colleague can be added by editing their user record rather than by
+      // redeploying. A database error here must not open the door, so a failed
+      // lookup counts as "not an admin".
+      let allowed = isAllowedIdentity(config, identity);
+      if (!allowed && identity.email) {
+        try {
+          allowed = await isAdminEmail(identity.email);
+        } catch {
+          allowed = false;
+        }
+      }
+
+      if (!allowed) {
         await recordAuditLog({
           actorId: null,
           action: "auth.login",
