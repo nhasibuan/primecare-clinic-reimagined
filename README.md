@@ -603,6 +603,22 @@ curl -s https://example.com/livez | jq -r .runtime   # vps  → primary
 curl -s https://example.com/healthz | jq -r .build   # abc123 → matches the deploy
 ```
 
+### Staff sign-in (Auth0)
+
+Optional OIDC login on `/login`, created by Auth0's MCP onboarding tool as the `PrimeCare` application (regular web, authorization code + PKCE). The password form stays as the recovery route.
+
+| Variable | Value |
+| --- | --- |
+| `AUTH0_DOMAIN` | `dev-kinrda1eg5t0oyqt.jp.auth0.com` |
+| `AUTH0_CLIENT_ID` / `AUTH0_CLIENT_SECRET` | from the Auth0 application |
+| `AUTH0_CALLBACK_URL` | `https://www.berkatinsani.id/api/auth0/callback` — must be listed verbatim under *Allowed Callback URLs* |
+| `AUTH0_ALLOWED_EMAILS` | comma-separated allowlist, e.g. `berkatinsani2000@gmail.com` |
+| `AUTH0_ALLOWED_DOMAIN` | optional: any verified address at this domain |
+
+The check fails closed: with both empty, nobody signs in through Auth0. An address that already belongs to an **admin row in `users`** is also accepted, so a colleague can be granted SSO by editing their record instead of redeploying — the lookup can only recognise an existing admin, never promote one, and a failed lookup counts as "no".
+
+`/api/auth0/status` reports whether the tenant is configured (the login page uses it to decide whether to show the button). Leaving the variables empty on the Vercel mirror is deliberate: the backup serves the public site, and staff sign-in belongs on the primary.
+
 ### Failover and monitoring
 
 Two endpoints and two backups, each doing one job:
