@@ -320,7 +320,20 @@ export function registerAuth0Routes(app: Express): void {
         detail: "auth0 callback rejected (state mismatch)",
         ipAddress: getClientIp(req),
       });
-      res.status(403).json({ error: "invalid auth0 state" });
+      // A stale or foreign callback is a dead end, but the visitor should be
+      // told what to do instead of being handed JSON they will reload.
+      res
+        .status(403)
+        .type("html")
+        .send(
+          `<!doctype html><meta charset="utf-8"><title>Login kedaluwarsa</title>` +
+            `<body style="font-family:system-ui,sans-serif;max-width:34rem;margin:4rem auto;padding:0 1.25rem;color:#173047;line-height:1.6">` +
+            `<h1 style="font-size:1.25rem">Sesi login tidak cocok atau sudah kedaluwarsa</h1>` +
+            `<p>Sesi login hanya berlaku 10 menit dan hanya di browser tempat login dimulai. ` +
+            `Silakan mulai lagi dari halaman login.</p>` +
+            `<p><a href="/login" style="color:#039CB7;font-weight:600">Kembali ke halaman login</a></p>` +
+            `</body>`
+        );
       return;
     }
 
@@ -345,16 +358,20 @@ export function registerAuth0Routes(app: Express): void {
       }
 
       if (!allowed) {
+        const who = identity.email ?? identity.name ?? identity.sub;
         await recordAuditLog({
           actorId: null,
           action: "auth.login",
           entityType: "session",
-          detail: `auth0 login refused for ${identity.email ?? identity.sub} (not on the allowlist)`,
+          detail: `auth0 login refused for ${who} (not on the allowlist)`,
           ipAddress: getClientIp(req),
         });
-        res.status(403).send(
-          "Akun ini tidak diizinkan masuk ke panel klinik. Hubungi administrator."
-        );
+        res
+          .status(403)
+          .type("text/plain; charset=utf-8")
+          .send(
+            `Akun ${who} tidak diizinkan masuk ke panel klinik.`
+          );
         return;
       }
 
@@ -400,7 +417,19 @@ export function registerAuth0Routes(app: Express): void {
         detail: `auth0 sign-in failed: ${error instanceof Error ? error.message : "unknown"}`.slice(0, 300),
         ipAddress: getClientIp(req),
       });
-      res.status(502).send("Gagal masuk melalui Auth0. Silakan coba lagi.");
+      // 400, not 502: the gateway did its job, the login did not. Cloudflare
+      // also replaces origin 5xx with its own page, which would hide this.
+      res
+        .status(400)
+        .type("html")
+        .send(
+          `<!doctype html><meta charset="utf-8"><title>Login gagal</title>` +
+            `<body style="font-family:system-ui,sans-serif;max-width:34rem;margin:4rem auto;padding:0 1.25rem;color:#173047;line-height:1.6">` +
+            `<h1 style="font-size:1.25rem">Login melalui Auth0 gagal</h1>` +
+            `<p>Kode login tidak berlaku lagi atau permintaan tidak lengkap. Silakan coba lagi.</p>` +
+            `<p><a href="/login" style="color:#039CB7;font-weight:600">Kembali ke halaman login</a></p>` +
+            `</body>`
+        );
     }
   });
 }
