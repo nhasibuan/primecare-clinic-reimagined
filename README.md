@@ -919,6 +919,7 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `8bf0a62` · 2026-12-05 · feat(failover): worker that switches to the mirror, staged behind a route
 - `e0186c4` · 2026-12-05 · feat(failover): idempotent submissions, shared limiter for serverless, static fallback
 - `eb27ed1` · 2026-12-05 · feat(ops): stamp the build SHA at start so /livez reports the real commit
 - `cbb8a8f` · 2026-12-05 · fix(vercel): route /livez to the function instead of the SPA fallback
@@ -926,7 +927,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `768f83e` · 2026-12-03 · fix(deploy): commit a Vercel function shim so the path resolves pre-build
 - `bc48781` · 2026-12-03 · fix(deploy): bundle the Vercel function entry
 - `28d509f` · 2026-12-03 · feat(deploy): run the same Express app on Vercel
-- `4eca8b0` · 2026-12-03 · feat(assistant): Redis CAG cache, LLM paraphrase and semantic cache
 <!-- recent-changes:end -->
 
 ## Contributing
