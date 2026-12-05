@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { and, desc, eq, gte, lte, type SQL } from "drizzle-orm";
 import {
   appointmentRequests,
@@ -113,6 +115,36 @@ export async function insertIdempotentAppointment(
   return { id: existing.id, created: false };
 }
 
+/**
+ * Fallback identity for a submission that arrived without a client key.
+ *
+ * An older cached bundle (or a script) sends no `idempotencyKey`, and that is
+ * exactly the traffic that can be replayed by a failover or a double-tap. The
+ * same person asking for the same service at the same minute is the same
+ * request, so the content itself becomes the key. Explicit keys still win.
+ *
+ * The 62-character truncation keeps the value inside the column: `h:` + 62.
+ */
+export function deriveIdempotencyKey(input: {
+  fullName: string;
+  contactNumber: string;
+  service: string;
+  preferredDate: string;
+  preferredTime?: string | null;
+}): string {
+  const material = [
+    input.fullName,
+    input.contactNumber,
+    input.service,
+    input.preferredDate,
+    input.preferredTime ?? "",
+  ]
+    .map(part => part.trim())
+    .join("|")
+    .toLowerCase();
+  return `h:${createHash("sha256").update(material).digest("hex").slice(0, 62)}`;
+}
+
 export async function createAppointmentRequest(input: AppointmentRequestInput) {
   const db = requireDb(await getDb());
   const safeInput = encryptAppointmentPii({
@@ -120,7 +152,7 @@ export async function createAppointmentRequest(input: AppointmentRequestInput) {
     note: input.note ?? null,
     preferredTime: input.preferredTime ?? null,
     consentedAt: new Date(),
-    idempotencyKey: input.idempotencyKey ?? null,
+    idempotencyKey: input.idempotencyKey ?? deriveIdempotencyKey(input),
   });
   return insertIdempotentAppointment(
     db as unknown as IdempotentInsertClient,

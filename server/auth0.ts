@@ -33,6 +33,8 @@ import { recordAuditLog } from "./auditLog";
 import { getClientIp } from "./appointmentRequest";
 import { upsertUser } from "./repositories/userRepository";
 import { isAdminEmail } from "./repositories/userRepository";
+import { createRateLimiter } from "./rateLimiterFactory";
+import { getAuth0StateStore } from "./auth0StateStore";
 
 /** Host-only, so it cannot be set by a sibling subdomain. */
 export const AUTH0_STATE_COOKIE = "__Host-auth0_state";
@@ -43,6 +45,23 @@ export const AUTH0_STATE_COOKIE = "__Host-auth0_state";
  * generous while still short enough to be useless to an attacker.
  */
 export const AUTH0_STATE_TTL_MS = 30 * 60_000;
+
+/**
+ * Throttles the two endpoints that talk to the tenant.
+ *
+ * `/start` is a redirect generator and `/callback` performs a token exchange;
+ * neither is expensive for us, but an unauthenticated loop would hammer
+ * Auth0's endpoint on our behalf. Ten logins a minute from one address is far
+ * above what a clinic needs and far below what makes a useful amplifier.
+ */
+const auth0StartLimiter = createRateLimiter(
+  { maxRequests: 10, windowMs: 60_000 },
+  "auth0:start"
+);
+const auth0CallbackLimiter = createRateLimiter(
+  { maxRequests: 20, windowMs: 60_000 },
+  "auth0:callback"
+);
 
 export type Auth0Config = {
   domain: string;
@@ -273,10 +292,17 @@ export function registerAuth0Routes(app: Express): void {
     res.json({ enabled: auth0ConfigFromEnv() !== null });
   });
 
-  app.get("/api/auth0/start", (req: Request, res: Response) => {
+  app.get("/api/auth0/start", async (req: Request, res: Response) => {
     const config = auth0ConfigFromEnv();
     if (!config) {
       res.status(503).json({ error: "Auth0 sign-in is not configured." });
+      return;
+    }
+
+    const limit = await auth0StartLimiter.attempt(getClientIp(req));
+    if (!limit.allowed) {
+      res.set("Retry-After", String(Math.ceil(limit.retryAfterMs / 1000)));
+      res.status(429).json({ error: "Terlalu banyak percobaan login. Tunggu sebentar." });
       return;
     }
 
@@ -285,6 +311,24 @@ export function registerAuth0Routes(app: Express): void {
     );
     const state = randomBytes(16).toString("base64url");
     const { verifier, challenge } = pkcePair();
+
+    // Server-side copy first: if the browser loses the cookie on the way back,
+    // the state still identifies this login. Failure here is not fatal — the
+    // cookie below is set either way.
+    try {
+      const store = await getAuth0StateStore();
+      await store.put(state, { verifier, next }, AUTH0_STATE_TTL_MS);
+    } catch (error) {
+      console.warn(
+        JSON.stringify({
+          timestamp: new Date().toISOString(),
+          level: "warn",
+          component: "auth0",
+          message: "state could not be stored server-side; relying on the cookie",
+          error: error instanceof Error ? error.message : "Unknown",
+        })
+      );
+    }
 
     res.cookie(
       AUTH0_STATE_COOKIE,
@@ -306,19 +350,56 @@ export function registerAuth0Routes(app: Express): void {
     const state = typeof req.query.state === "string" ? req.query.state : undefined;
     const issuer = typeof req.query.iss === "string" ? req.query.iss : undefined;
 
-    // Auth0 appends `iss` to the callback. If it is present and names a
-    // different tenant, this response was not meant for us.
-    if (issuer && !issuer.replace(/\/+$/, "").endsWith(config.domain)) {
-      res.status(403).json({ error: "unexpected issuer" });
+    // Auth0 appends `iss` to the callback. Compare the host exactly — a suffix
+    // test would accept `evil.<tenant>.auth0.com`, which happens to be safe
+    // today only because Auth0 owns that zone.
+    if (issuer) {
+      let issuerHost = "";
+      try {
+        issuerHost = new URL(issuer).host;
+      } catch {
+        issuerHost = "";
+      }
+      if (issuerHost && issuerHost !== config.domain) {
+        res.status(403).json({ error: "unexpected issuer" });
+        return;
+      }
+    }
+
+    const limit = await auth0CallbackLimiter.attempt(getClientIp(req));
+    if (!limit.allowed) {
+      res.set("Retry-After", String(Math.ceil(limit.retryAfterMs / 1000)));
+      res.status(429).type("text/plain; charset=utf-8").send("Terlalu banyak percobaan login. Tunggu sebentar.");
       return;
     }
+
     const cookie = parseCookieHeader(req.headers.cookie ?? "")[AUTH0_STATE_COOKIE];
-    const parsed = decodeStateCookie(cookie);
-    const next = safeRedirectTarget(parsed?.next);
+    const fromCookie = decodeStateCookie(cookie);
 
     res.clearCookie(AUTH0_STATE_COOKIE, { path: "/", secure: true, sameSite: "lax" });
 
-    if (!code || !state || !parsed || parsed.state !== state) {
+    // Two sources, one truth: the cookie if the browser kept it, otherwise the
+    // server-side record written by /start (which is single-use, so a replayed
+    // callback finds nothing). Neither present means the flow was not started
+    // by this server.
+    let parsed: { verifier: string; next: string } | null =
+      fromCookie && state && fromCookie.state === state
+        ? { verifier: fromCookie.verifier, next: fromCookie.next }
+        : null;
+
+    if (!parsed && state) {
+      try {
+        const store = await getAuth0StateStore();
+        const stored = await store.take(state);
+        if (stored) parsed = stored;
+      } catch {
+        /* fall through to the mismatch page */
+      }
+    }
+
+    const next = safeRedirectTarget(parsed?.next);
+
+    if (!code || !state || !parsed) {
       await recordAuditLog({
         actorId: null,
         action: "auth.login",

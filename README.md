@@ -2,7 +2,7 @@
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.0-blue?logo=typescript)](https://www.typescriptlang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-338%20passing-brightgreen)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-347%20passing-brightgreen)](#testing)
 
 A production-hardened, full-stack TypeScript platform that runs both the public face and the daily operations of **Klinik Berkat Insani**, a healthcare clinic in Kotabaru, Kalimantan Selatan, Indonesia. A single codebase serves the marketing website, online appointment booking with layered anti-spam defenses, a WhatsApp follow-up workflow for staff, a waiting-room patient queue display, patient records management, and a complete admin CMS — all exposed through a type-safe tRPC API, persisted in Neon Postgres, shipped as one Node binary, and supervised in production by systemd units covering encrypted backups, restore drills, boot self-checks, and uptime watchdogs.
 
@@ -553,6 +553,12 @@ This application implements **defense-in-depth** with multiple security layers:
 | **Data Minimization**      | No clinical notes stored; patient names redacted on public OSD                                                                                                                                                                                                                                                     |
 | **Request Tracing**        | Unique `x-request-id` on every request for log correlation                                                                                                                                                                                                                                                         |
 
+## Due diligence
+
+[`docs/DUE_DILIGENCE.md`](./docs/DUE_DILIGENCE.md) is the reviewable version of everything above: provider plans and the exact thresholds where each one breaks, data inventory and retention, what failover does and does not cover (it covers the application, **not** the database), the risk register with triggers, and the decisions behind the architecture — including the ones that were reversed after they failed in production.
+
+It also lists what is *not* verified: Neon CU-hour consumption, Auth0 MAU, Vercel bandwidth, and the cold-start drill.
+
 ## Testing
 
 ```bash
@@ -562,7 +568,7 @@ pnpm docs:verify   # Fail when README claims drift from the codebase
 pnpm docs:changes  # Regenerate the README "Recent Changes" block
 ```
 
-**338 tests passing (1 skipped) across 38 test files**, covering:
+**347 tests passing (1 skipped) across 39 test files**, covering:
 
 - Role resolution and admin management logic
 - Rate limiter behavior (window expiry, eviction; in-memory and Redis sorted-set)
@@ -617,6 +623,8 @@ Optional OIDC login on `/login`, created by Auth0's MCP onboarding tool as the `
 
 The check fails closed: with both empty, nobody signs in through Auth0. An address that already belongs to an **admin row in `users`** is also accepted, so a colleague can be granted SSO by editing their record instead of redeploying — the lookup can only recognise an existing admin, never promote one, and a failed lookup counts as "no".
 
+**The started login survives a lost cookie.** `/start` writes `{verifier, next}` to Redis (`auth0:state:<state>`, 30 min) *and* sets the `__Host-` cookie; the callback accepts either, and consumes the server-side record on read so a replayed callback finds nothing. Before this, a browser that dropped the cookie turned a working SSO into "sesi login tidak cocok" — that was the observed production failure, not a theoretical one. Without Redis the cookie remains the only carrier. `/start` and `/callback` are rate-limited per IP (10 and 20 per minute).
+
 `/api/auth0/status` reports whether the tenant is configured (the login page uses it to decide whether to show the button). Leaving the variables empty on the Vercel mirror is deliberate: the backup serves the public site, and staff sign-in belongs on the primary.
 
 ### Failover and monitoring
@@ -629,7 +637,7 @@ Two endpoints and two backups, each doing one job:
 | **Backup (writes)** | `primecare-clinic-reimagined.vercel.app`, same code and the same Neon database | keep accepting appointment submissions while the VM is down |
 | **Fallback (reads)** | `primecare-fallback.pages.dev` — one static page, no API, no data | tell the visitor what is happening and hand them WhatsApp |
 
-**A retried submission is stored once.** The browser generates an idempotency key per attempt (`client/src/lib/idempotency.ts`) and reuses it if the request has to be sent again; the server stores it under a unique index and returns the existing row with `duplicate: true` instead of writing a second request. That covers the timeout-then-retry case — the exact case a failover creates — and a patient double-tapping the button.
+**A retried submission is stored once.** The browser generates an idempotency key per attempt (`client/src/lib/idempotency.ts`) and reuses it if the request has to be sent again; the server stores it under a unique index and returns the existing row with `duplicate: true` instead of writing a second request. That covers the timeout-then-retry case — the exact case a failover creates — and a patient double-tapping the button. A client that sends no key at all (an older cached bundle, a script) does not get a free pass: the server derives one from the submission itself (`h:` + SHA-256 of name, phone, service, date, time), so the same person asking for the same slot is still one record.
 
 **The limiter follows the runtime.** On the VM it is the shared Redis window (3 ms loopback). A serverless function has no loopback Redis, so `server/postgresRateLimiter.ts` keeps the counter in `rate_limit_hits` — one row per key per fixed window, bumped with an atomic upsert, pruned by the limiter itself. Without it, three submissions per process would be no limit at all once the platform runs several warm instances. The fixed window allows a boundary burst of up to 2× the limit; the CAPTCHA and honeypot sit in front of it.
 
@@ -856,7 +864,7 @@ A codebase verification pass was executed against the live repository on **2026-
 
 | Claim / Specification                      | Target in Codebase                          | Verification Method                                                                   |     Status      | Notes                                                                                                                                                                                                                                                                                                                                        |
 | ------------------------------------------ | ------------------------------------------- | ------------------------------------------------------------------------------------- | :-------------: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Unit & Integration Tests**               | 338 passing, 1 skipped (38 files)           | `vitest run`                                                                          | ✅ **Verified** | 338 passed, 1 skipped across 37 test files, in ~19 s (2026-12-04 re-run).                                                                                                                                                                                                                                                                   |
+| **Unit & Integration Tests**               | 347 passing, 1 skipped (39 files)           | `vitest run`                                                                          | ✅ **Verified** | 347 passed, 1 skipped across 37 test files, in ~19 s (2026-12-04 re-run).                                                                                                                                                                                                                                                                   |
 | **Type Checking**                          | Strict TypeScript 7                         | `tsc --noEmit`                                                                        | ✅ **Verified** | 0 errors across frontend and backend modules.                                                                                                                                                                                                                                                                                                |
 | **Production Build**                       | Client + Server bundles                     | `pnpm build`                                                                          | ✅ **Verified** | Vite client bundle (`dist/public/`) and esbuild ESM server (`dist/index.js`) generate cleanly.                                                                                                                                                                                                                                               |
 | **Database Schema**                        | 13 Postgres tables                          | `drizzle/schema.ts`                                                                   | ✅ **Verified** | Exactly 13 tables: `users`, `clinic_profiles`, `clinicians` (deprecated), `services`, `media_assets`, `appointment_requests`, `whatsapp_follow_up_activities`, `whatsapp_signature_templates`, `queue_entries`, `opening_schedules` (deprecated), `osd_settings`, `audit_logs`, `rate_limit_hits`.                                                              |

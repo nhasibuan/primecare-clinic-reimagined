@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { appointmentInput } from "./schemas";
 import {
+  deriveIdempotencyKey,
   insertIdempotentAppointment,
   type IdempotentInsertClient,
 } from "./repositories/appointmentRepository";
@@ -88,5 +89,37 @@ describe("insertIdempotentAppointment", () => {
     await expect(
       insertIdempotentAppointment(db, { ...baseInput, idempotencyKey: "k1" })
     ).rejects.toThrow(/no row matched/i);
+  });
+});
+
+describe("deriveIdempotencyKey", () => {
+  const base = {
+    fullName: "Siti Aminah",
+    contactNumber: "081234567890",
+    service: "Poli Umum",
+    preferredDate: "2026-12-08",
+    preferredTime: "9:30 AM",
+  };
+
+  it("is stable for the same person and slot", () => {
+    expect(deriveIdempotencyKey(base)).toBe(deriveIdempotencyKey({ ...base }));
+  });
+
+  it("ignores case and surrounding whitespace", () => {
+    expect(deriveIdempotencyKey({ ...base, fullName: "  siti aminah " })).toBe(
+      deriveIdempotencyKey(base)
+    );
+  });
+
+  it("changes when the slot changes", () => {
+    expect(deriveIdempotencyKey({ ...base, preferredTime: "10:30 AM" })).not.toBe(
+      deriveIdempotencyKey(base)
+    );
+  });
+
+  it("fits the 64-character column", () => {
+    const key = deriveIdempotencyKey(base);
+    expect(key.length).toBeLessThanOrEqual(64);
+    expect(key).toMatch(/^h:[0-9a-f]{62}$/);
   });
 });
