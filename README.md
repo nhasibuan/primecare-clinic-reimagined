@@ -637,14 +637,32 @@ curl -s https://primecare-clinic-reimagined.vercel.app/livez | jq -r .runtime   
 systemctl start primecare
 ```
 
-**Automatic failover (staged, route not enabled yet).** `worker/failover.js` does the same switch without a human: it proxies to the VM, and on 5xx, network failure or a 12 s timeout it replays the request against the mirror, tagging the answer `x-served-by: vercel` and `x-failover-reason: …`. It is deployed as `primecare-failover.berkatinsani.workers.dev` and passes traffic through to the VM today.
+**Automatic failover (live).** `worker/failover.js` sits on `www.berkatinsani.id/*` and does the switch without a human: it proxies to the VM, and on 5xx, network failure or a 12 s timeout it replays the same request against the mirror, tagging the answer `x-served-by: vercel` and `x-failover-reason: …`. `x-served-by: vps` means the primary answered.
 
-Enabling the route needs one piece first, or it loops: the Worker cannot fetch `www.berkatinsani.id` while that hostname resolves back to itself (`error 1042`). Add a tunnel-only hostname — `origin.berkatinsani.id` → `http://127.0.0.1:3000` in the cloudflared ingress — point `PRIMARY_ORIGIN` at it, and only then enable `berkatinsani.id/*` with **fail open** on, so an exhausted daily request quota cannot take the site down with it.
+Three details that are load-bearing:
+
+- **A second hostname.** The Worker forwards to `origin.berkatinsani.id`, not to the public name: a Worker that owns a hostname and fetches it re-enters itself (`error 1042`). The tunnel carries both hostnames, and `origin.` is never routed anywhere else.
+- **The body is cloned before the first attempt.** A request body can be read once; without the clone, a POST that fails over reaches the mirror empty and turns into a validation error instead of a recorded submission.
+- **Fail open is on** (`request_limit_fail_open: true` on the route). If the Worker's daily request quota runs out, Cloudflare bypasses it and the site keeps coming straight from the VM — failover disappears, the site does not.
+
+Measured, not assumed — `pnpm drill:failover` stops the app and reports:
+
+```
+baseline            runtime=vps     served-by=vps
+after stop          runtime=vercel  served-by=vercel   (1 s)
+homepage            status=200
+POST appointments   400 "Verifikasi keamanan diperlukan…"  ← the app answered, body intact
+after start         runtime=vps                        (4 s)
+```
+
+Everything the drill touches is restored on exit, including on Ctrl-C.
+
+**Quarterly:** `pnpm drill:coldstart --i-accept-downtime` stops the app long enough for Neon to suspend, then times the first deep request — the one case where a healthy VM can look dead to the Worker.
 
 To refresh the static fallback after editing `fallback-site/`:
 
 ```bash
-pnpm fallback:deploy
+pnpm fallback:deploy   # stamps the commit into the page footer, then verifies it
 ```
 
 ### Build

@@ -35,6 +35,13 @@ export default {
     // real site down (set PRIMARY_ORIGIN to a dead host in a drill).
     const PRIMARY = env?.PRIMARY_ORIGIN || DEFAULT_PRIMARY;
     const incoming = new URL(request.url);
+
+    // A request body can be read once. The clone must be taken *before* the
+    // primary attempt, or a POST that has to fail over arrives at the mirror
+    // with an empty body — which is how a submission would silently turn into
+    // a validation error instead of being recorded.
+    const retrySource = request.clone();
+
     const primaryUrl = new URL(incoming.pathname + incoming.search, PRIMARY);
 
     let fallbackReason = "";
@@ -58,7 +65,7 @@ export default {
     const backupUrl = new URL(incoming.pathname + incoming.search, BACKUP);
     try {
       const backupResponse = await fetch(
-        new Request(backupUrl.toString(), request),
+        new Request(backupUrl.toString(), retrySource),
         { signal: AbortSignal.timeout(PRIMARY_TIMEOUT_MS) }
       );
       const out = new Response(backupResponse.body, backupResponse);

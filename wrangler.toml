@@ -1,15 +1,28 @@
-# Failover router. Deployed as a Worker; inert until a route points at it.
-# `wrangler deploy` publishes it to workers.dev only — production traffic keeps
-# going straight to the tunnel until the route below is enabled in the
-# dashboard (or with `cf`), where "fail open" must also be switched on so an
-# exhausted daily request quota cannot take the site down with it.
+# Failover router for the clinic site.
+#
+# The Worker owns www.berkatinsani.id and forwards every request to the tunnel
+# hostname `origin.berkatinsani.id`. It cannot fetch www.berkatinsani.id: a
+# Worker that owns a hostname and fetches it re-enters itself (Cloudflare
+# answers 1042), which is why the tunnel carries a second, worker-only
+# hostname. The apex is deliberately not routed — a zone redirect rule already
+# sends it to www, and intercepting it here would serve the app instead.
+#
+# Two settings live in the dashboard and belong to this deployment:
+#   - "Fail open" on this route, so an exhausted daily request quota (Error
+#     1027) bypasses the Worker instead of taking the site down with it.
+#   - Request-limit notification at 80k/day, so losing failover is visible
+#     before it happens.
 name = "primecare-failover"
 main = "worker/failover.js"
 compatibility_date = "2025-01-01"
 
-# Route to enable when the drill passes (commented out on purpose: enabling it
-# is a production routing change and deserves its own decision).
-# routes = [
-#   { pattern = "berkatinsani.id/*", zone_name = "berkatinsani.id" },
-#   { pattern = "www.berkatinsani.id/*", zone_name = "berkatinsani.id" },
-# ]
+# Key order matters in TOML: anything after a [table] header belongs to it, so
+# `routes` must stay above [vars] or wrangler treats it as an environment
+# variable and silently creates no route.
+[[routes]]
+pattern = "www.berkatinsani.id/*"
+zone_name = "berkatinsani.id"
+
+[vars]
+# Tunnel-served hostname, not the public one — see the comment above.
+PRIMARY_ORIGIN = "https://origin.berkatinsani.id"
