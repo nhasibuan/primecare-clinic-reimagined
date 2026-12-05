@@ -23,7 +23,8 @@
     "vercel:function": "node scripts/buildVercelEntry.mjs",
     "fallback:deploy": "bash scripts/deployFallback.sh",
     "drill:failover": "bash scripts/drillFailover.sh",
-    "drill:coldstart": "bash scripts/drillColdStart.sh"
+    "drill:coldstart": "bash scripts/drillColdStart.sh",
+    "worker:deploy": "bash scripts/workerDeploy.sh"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.693.0",

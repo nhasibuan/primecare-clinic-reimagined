@@ -643,7 +643,7 @@ Three details that are load-bearing:
 
 - **A second hostname.** The Worker forwards to `origin.berkatinsani.id`, not to the public name: a Worker that owns a hostname and fetches it re-enters itself (`error 1042`). The tunnel carries both hostnames, and `origin.` is never routed anywhere else.
 - **The body is cloned before the first attempt.** A request body can be read once; without the clone, a POST that fails over reaches the mirror empty and turns into a validation error instead of a recorded submission.
-- **Fail open is on** (`request_limit_fail_open: true` on the route). If the Worker's daily request quota runs out, Cloudflare bypasses it and the site keeps coming straight from the VM — failover disappears, the site does not.
+- **Fail open is on** (`request_limit_fail_open: true` on the route). If the Worker's daily request quota runs out, Cloudflare bypasses it and the site keeps coming straight from the VM — failover disappears, the site does not. `wrangler deploy` resets that flag to `false` (it is not expressible in `wrangler.toml`), so deploy through `pnpm worker:deploy`, which re-applies it and reads it back.
 
 Measured, not assumed — `pnpm drill:failover` stops the app and reports:
 
