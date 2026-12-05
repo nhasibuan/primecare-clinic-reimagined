@@ -954,6 +954,7 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `263d852` · 2026-12-05 · docs: how the Auth0 sign-in is wired and how to add a colleague
 - `99ec3ad` · 2026-12-05 · feat(auth): allow an existing admin row to sign in through Auth0
 - `13a9436` · 2026-12-05 · feat(auth): Auth0 staff sign-in alongside the local accounts
 - `260ee0a` · 2026-12-05 · fix(ops): keep fail-open across worker deploys
@@ -961,7 +962,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `8bf0a62` · 2026-12-05 · feat(failover): worker that switches to the mirror, staged behind a route
 - `e0186c4` · 2026-12-05 · feat(failover): idempotent submissions, shared limiter for serverless, static fallback
 - `eb27ed1` · 2026-12-05 · feat(ops): stamp the build SHA at start so /livez reports the real commit
-- `cbb8a8f` · 2026-12-05 · fix(vercel): route /livez to the function instead of the SPA fallback
 <!-- recent-changes:end -->
 
 ## Contributing
