@@ -50,9 +50,10 @@ export type Auth0Config = {
 /**
  * Reads the tenant configuration, or null when the feature is off.
  *
- * All four credentials are required: a half-configured tenant is a redirect
- * loop, not a feature, so it is treated as "not configured" rather than
- * failing at the callback with something unhelpful.
+ * Domain, client id and callback are required; the client secret is optional,
+ * because a tenant may be configured as a public client (PKCE, auth method
+ * "none"). A half-configured tenant is a redirect loop, not a feature, so it is
+ * treated as "not configured" rather than failing at the callback unhelpfully.
  */
 export function auth0ConfigFromEnv(
   env: NodeJS.ProcessEnv = process.env
@@ -61,7 +62,7 @@ export function auth0ConfigFromEnv(
   const clientId = (env.AUTH0_CLIENT_ID ?? "").trim();
   const clientSecret = (env.AUTH0_CLIENT_SECRET ?? "").trim();
   const redirectUri = (env.AUTH0_CALLBACK_URL ?? "").trim();
-  if (!domain || !clientId || !clientSecret || !redirectUri) return null;
+  if (!domain || !clientId || !redirectUri) return null;
 
   return {
     // Accept both `tenant.auth0.com` and `https://tenant.auth0.com/`.
@@ -179,11 +180,13 @@ export async function exchangeCode(
   const body = new URLSearchParams({
     grant_type: "authorization_code",
     client_id: config.clientId,
-    client_secret: config.clientSecret,
     code: params.code,
     redirect_uri: config.redirectUri,
     code_verifier: params.codeVerifier,
   });
+  // A public client (token endpoint auth method "none") has no secret; sending
+  // an empty one is a client-authentication failure, not a fallback.
+  if (config.clientSecret) body.set("client_secret", config.clientSecret);
 
   const response = await fetchImpl(`https://${config.domain}/oauth/token`, {
     method: "POST",
@@ -295,6 +298,14 @@ export function registerAuth0Routes(app: Express): void {
 
     const code = typeof req.query.code === "string" ? req.query.code : undefined;
     const state = typeof req.query.state === "string" ? req.query.state : undefined;
+    const issuer = typeof req.query.iss === "string" ? req.query.iss : undefined;
+
+    // Auth0 appends `iss` to the callback. If it is present and names a
+    // different tenant, this response was not meant for us.
+    if (issuer && !issuer.replace(/\/+$/, "").endsWith(config.domain)) {
+      res.status(403).json({ error: "unexpected issuer" });
+      return;
+    }
     const cookie = parseCookieHeader(req.headers.cookie ?? "")[AUTH0_STATE_COOKIE];
     const parsed = decodeStateCookie(cookie);
     const next = safeRedirectTarget(parsed?.next);

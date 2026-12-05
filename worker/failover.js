@@ -29,12 +29,26 @@ const DEFAULT_PRIMARY = "https://www.berkatinsani.id";
 const BACKUP = "https://primecare-clinic-reimagined.vercel.app";
 const PRIMARY_TIMEOUT_MS = 12_000;
 
+/**
+ * Paths that must never be replaying on the mirror.
+ *
+ * An auth flow is stateful: the state cookie and the pending authorization
+ * live in one deployment. Failing the callback over to the other one produced
+ * "Auth0 sign-in is not configured" — technically correct (the mirror has no
+ * tenant) and completely useless to the person trying to log in. These paths
+ * get the primary's answer, or the primary's failure. Nothing else.
+ */
+const NO_FAILOVER_PREFIXES = ["/api/auth0/", "/api/auth/"];
+
 export default {
   async fetch(request, env) {
     // Overridable so the backup branch can be exercised without taking the
     // real site down (set PRIMARY_ORIGIN to a dead host in a drill).
     const PRIMARY = env?.PRIMARY_ORIGIN || DEFAULT_PRIMARY;
     const incoming = new URL(request.url);
+    const pinToPrimary = NO_FAILOVER_PREFIXES.some(prefix =>
+      incoming.pathname.startsWith(prefix)
+    );
 
     // A request body can be read once. The clone must be taken *before* the
     // primary attempt, or a POST that has to fail over arrives at the mirror
@@ -52,7 +66,7 @@ export default {
         { signal: AbortSignal.timeout(PRIMARY_TIMEOUT_MS), redirect: "manual" }
       );
 
-      if (primaryResponse.status < 500) {
+      if (primaryResponse.status < 500 || pinToPrimary) {
         const out = new Response(primaryResponse.body, primaryResponse);
         out.headers.set("x-served-by", "vps");
         return out;
@@ -60,6 +74,22 @@ export default {
       fallbackReason = `upstream_${primaryResponse.status}`;
     } catch (error) {
       fallbackReason = error?.name === "TimeoutError" ? "timeout" : "unreachable";
+    }
+
+    // Auth paths stop here: the mirror cannot finish a login it did not start.
+    if (pinToPrimary) {
+      return new Response(
+        "Layanan autentikasi sedang tidak dapat diakses. Coba lagi sebentar lagi.",
+        {
+          status: 503,
+          headers: {
+            "content-type": "text/plain; charset=utf-8",
+            "cache-control": "no-store",
+            "x-served-by": "none",
+            "x-failover-reason": fallbackReason,
+          },
+        }
+      );
     }
 
     const backupUrl = new URL(incoming.pathname + incoming.search, BACKUP);

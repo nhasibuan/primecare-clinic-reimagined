@@ -43,16 +43,16 @@ describe("auth0ConfigFromEnv", () => {
     ]);
   });
 
-  it("is off unless all four credentials are present", () => {
-    for (const missing of [
-      "AUTH0_DOMAIN",
-      "AUTH0_CLIENT_ID",
-      "AUTH0_CLIENT_SECRET",
-      "AUTH0_CALLBACK_URL",
-    ]) {
+  it("is off unless the tenant identifiers are present", () => {
+    for (const missing of ["AUTH0_DOMAIN", "AUTH0_CLIENT_ID", "AUTH0_CALLBACK_URL"]) {
       const partial = { ...env, [missing]: "" };
       expect(auth0ConfigFromEnv(partial)).toBeNull();
     }
+  });
+
+  it("works without a client secret, for a public PKCE client", () => {
+    const publicClient = { ...env, AUTH0_CLIENT_SECRET: "" };
+    expect(auth0ConfigFromEnv(publicClient)?.clientSecret).toBe("");
   });
 });
 
