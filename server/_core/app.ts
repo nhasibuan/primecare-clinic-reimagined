@@ -16,6 +16,7 @@ import express, { type Express } from "express";
 import crypto from "crypto";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
+import { registerAuth0Routes } from "../auth0";
 import { registerDevAuthRoutes } from "./devAuth";
 import { registerStorageProxy } from "./storageProxy";
 import { handleLocalLogin } from "../localAuth";
@@ -102,6 +103,7 @@ export function createApp(): Express {
 
   registerStorageProxy(app);
   registerOAuthRoutes(app);
+  registerAuth0Routes(app);
   registerDevAuthRoutes(app);
 
   // Self-hosted admin login (production path when OAuth is not configured).

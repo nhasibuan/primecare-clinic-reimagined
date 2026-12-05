@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +30,24 @@ export default function Login() {
 
   const params = new URLSearchParams(window.location.search);
   const next = sanitizeRedirectTarget(params.get("next"));
+
+  // Auth0 is additive: when the tenant is configured the SSO button appears
+  // above the password form, which stays as the recovery route.
+  const [auth0Enabled, setAuth0Enabled] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/auth0/status", { credentials: "same-origin" })
+      .then(response => (response.ok ? response.json() : { enabled: false }))
+      .then((data: { enabled?: boolean }) => {
+        if (!cancelled) setAuth0Enabled(data.enabled === true);
+      })
+      .catch(() => {
+        /* the password form still works */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -105,6 +123,20 @@ export default function Login() {
               {pending ? "Signing in…" : "Sign in"}
             </Button>
           </form>
+          {auth0Enabled && (
+            <div className="mt-4 space-y-3">
+              <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-muted-foreground">
+                <span className="h-px flex-1 bg-border" />
+                atau
+                <span className="h-px flex-1 bg-border" />
+              </div>
+              <Button asChild variant="outline" className="w-full">
+                <a href={`/api/auth0/start?next=${encodeURIComponent(next)}`}>
+                  Masuk dengan Auth0
+                </a>
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>
