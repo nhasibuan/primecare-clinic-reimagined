@@ -36,7 +36,13 @@ import { isAdminEmail } from "./repositories/userRepository";
 
 /** Host-only, so it cannot be set by a sibling subdomain. */
 export const AUTH0_STATE_COOKIE = "__Host-auth0_state";
-export const AUTH0_STATE_TTL_MS = 10 * 60_000;
+/**
+ * How long a started login stays valid. Auth0's own login can take a few
+ * minutes (password managers, 2FA, a slow phone), and an expired cookie
+ * surfaces as the same "state mismatch" as a forged one — so the window is
+ * generous while still short enough to be useless to an attacker.
+ */
+export const AUTH0_STATE_TTL_MS = 30 * 60_000;
 
 export type Auth0Config = {
   domain: string;
