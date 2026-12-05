@@ -954,6 +954,7 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `7cc1df7` · 2026-12-05 · fix(auth): give the started login 30 minutes, not 10
 - `fa6f9e1` · 2026-12-05 · fix(auth): name the account that was refused, and stop handing JSON to people
 - `b2e7bed` · 2026-12-05 · chore(docs): test count after the Auth0 fixes
 - `166a2e7` · 2026-12-05 · fix(auth): usable Auth0 sign-in — public PKCE client, pinned auth routes
@@ -961,7 +962,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `263d852` · 2026-12-05 · docs: how the Auth0 sign-in is wired and how to add a colleague
 - `99ec3ad` · 2026-12-05 · feat(auth): allow an existing admin row to sign in through Auth0
 - `13a9436` · 2026-12-05 · feat(auth): Auth0 staff sign-in alongside the local accounts
-- `260ee0a` · 2026-12-05 · fix(ops): keep fail-open across worker deploys
 <!-- recent-changes:end -->
 
 ## Contributing
