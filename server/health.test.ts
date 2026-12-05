@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createApp } from "./_core/app";
+import { gitHead, headFromDotGit, stampBuildSha } from "./_core/buildStamp";
 import { buildId, livezBody, runtimeName } from "./_core/health";
 
 describe("runtimeName", () => {
@@ -40,6 +41,34 @@ describe("livezBody", () => {
       build: "unknown",
       timestamp: "2026-12-05T01:02:03.000Z",
     });
+  });
+});
+
+describe("build stamping", () => {
+  it("reads HEAD from the checkout", () => {
+    expect(gitHead()).toMatch(/^[0-9a-f]{40}$/);
+  });
+
+  it("reads HEAD from .git/HEAD even when git refuses the directory", () => {
+    expect(headFromDotGit()).toMatch(/^[0-9a-f]{40}$/);
+    expect(headFromDotGit()).toBe(gitHead());
+  });
+
+  it("degrades to null outside a git checkout", () => {
+    expect(gitHead("/tmp", 800)).toBeNull();
+    expect(headFromDotGit("/tmp")).toBeNull();
+  });
+
+  it("fills GIT_SHA when the environment is silent", () => {
+    const env: NodeJS.ProcessEnv = {};
+    expect(stampBuildSha(env)).toMatch(/^[0-9a-f]{40}$/);
+    expect(env.GIT_SHA).toMatch(/^[0-9a-f]{40}$/);
+  });
+
+  it("never overrides a build identity that was already provided", () => {
+    const env: NodeJS.ProcessEnv = { GIT_SHA: "already-set" };
+    expect(stampBuildSha(env)).toBe("already-set");
+    expect(env.GIT_SHA).toBe("already-set");
   });
 });
 

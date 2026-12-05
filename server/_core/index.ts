@@ -3,6 +3,7 @@ import { validateProductionEnv } from "./env";
 import { createServer } from "http";
 import net from "net";
 import { createApp } from "./app";
+import { stampBuildSha } from "./buildStamp";
 import { resolveListenPort } from "./listenPort";
 import { serveStatic, setupVite } from "./vite";
 
@@ -23,6 +24,7 @@ function isPortAvailable(port: number): Promise<boolean> {
  */
 async function startServer() {
   validateProductionEnv();
+  stampBuildSha();
 
   const app = createApp();
   const server = createServer(app);
