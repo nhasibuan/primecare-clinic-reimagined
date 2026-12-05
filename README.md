@@ -954,6 +954,7 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `fa6f9e1` · 2026-12-05 · fix(auth): name the account that was refused, and stop handing JSON to people
 - `b2e7bed` · 2026-12-05 · chore(docs): test count after the Auth0 fixes
 - `166a2e7` · 2026-12-05 · fix(auth): usable Auth0 sign-in — public PKCE client, pinned auth routes
 - `e539464` · 2026-12-05 · fix(auth): keep the Auth0 subject inside the openId column
@@ -961,7 +962,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `99ec3ad` · 2026-12-05 · feat(auth): allow an existing admin row to sign in through Auth0
 - `13a9436` · 2026-12-05 · feat(auth): Auth0 staff sign-in alongside the local accounts
 - `260ee0a` · 2026-12-05 · fix(ops): keep fail-open across worker deploys
-- `e669de0` · 2026-12-05 · feat(failover): route the Worker live, fail open, and add the drills
 <!-- recent-changes:end -->
 
 ## Contributing
