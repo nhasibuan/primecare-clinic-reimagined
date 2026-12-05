@@ -637,6 +637,10 @@ curl -s https://primecare-clinic-reimagined.vercel.app/livez | jq -r .runtime   
 systemctl start primecare
 ```
 
+**Automatic failover (staged, route not enabled yet).** `worker/failover.js` does the same switch without a human: it proxies to the VM, and on 5xx, network failure or a 12 s timeout it replays the request against the mirror, tagging the answer `x-served-by: vercel` and `x-failover-reason: …`. It is deployed as `primecare-failover.berkatinsani.workers.dev` and passes traffic through to the VM today.
+
+Enabling the route needs one piece first, or it loops: the Worker cannot fetch `www.berkatinsani.id` while that hostname resolves back to itself (`error 1042`). Add a tunnel-only hostname — `origin.berkatinsani.id` → `http://127.0.0.1:3000` in the cloudflared ingress — point `PRIMARY_ORIGIN` at it, and only then enable `berkatinsani.id/*` with **fail open** on, so an exhausted daily request quota cannot take the site down with it.
+
 To refresh the static fallback after editing `fallback-site/`:
 
 ```bash

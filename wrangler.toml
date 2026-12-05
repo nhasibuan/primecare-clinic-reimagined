@@ -1,0 +1,15 @@
+# Failover router. Deployed as a Worker; inert until a route points at it.
+# `wrangler deploy` publishes it to workers.dev only — production traffic keeps
+# going straight to the tunnel until the route below is enabled in the
+# dashboard (or with `cf`), where "fail open" must also be switched on so an
+# exhausted daily request quota cannot take the site down with it.
+name = "primecare-failover"
+main = "worker/failover.js"
+compatibility_date = "2025-01-01"
+
+# Route to enable when the drill passes (commented out on purpose: enabling it
+# is a production routing change and deserves its own decision).
+# routes = [
+#   { pattern = "berkatinsani.id/*", zone_name = "berkatinsani.id" },
+#   { pattern = "www.berkatinsani.id/*", zone_name = "berkatinsani.id" },
+# ]
