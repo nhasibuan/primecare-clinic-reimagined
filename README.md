@@ -874,6 +874,7 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `eb27ed1` · 2026-12-05 · feat(ops): stamp the build SHA at start so /livez reports the real commit
 - `cbb8a8f` · 2026-12-05 · fix(vercel): route /livez to the function instead of the SPA fallback
 - `a367e5d` · 2026-12-05 · feat(ops): split liveness from deep health, report runtime and build
 - `768f83e` · 2026-12-03 · fix(deploy): commit a Vercel function shim so the path resolves pre-build
@@ -881,7 +882,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `28d509f` · 2026-12-03 · feat(deploy): run the same Express app on Vercel
 - `4eca8b0` · 2026-12-03 · feat(assistant): Redis CAG cache, LLM paraphrase and semantic cache
 - `a360622` · 2026-12-02 · docs: test count reflects the conditional Turnstile-skip run
-- `805b789` · 2026-12-02 · docs(users-ui): explain bootstrap account and how to rotate it
 <!-- recent-changes:end -->
 
 ## Contributing
