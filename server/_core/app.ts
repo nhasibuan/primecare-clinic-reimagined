@@ -25,6 +25,7 @@ import { COOKIE_NAME, PROD_COOKIE_NAME } from "@shared/const";
 import { getSessionCookieName, getSessionCookieOptions } from "./cookies";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
+import { buildId, livezBody, runtimeName } from "./health";
 
 export function createApp(): Express {
   const app = express();
@@ -127,10 +128,19 @@ export function createApp(): Express {
     res.json({ success: true });
   });
 
+  // Liveness: no database, no Redis. Safe for a failover router to call — it
+  // must not turn a cold Neon into "the primary is down".
+  app.get("/livez", (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.json(livezBody());
+  });
+
   // Health check — returns 503 when the database is unreachable.
   app.get("/healthz", async (_req, res) => {
     const { getDb } = await import("../db");
     const db = await getDb();
+    const runtime = runtimeName();
+    const build = buildId();
     if (db) {
       // Optionally ping the DB to verify the connection is alive
       try {
@@ -138,12 +148,16 @@ export function createApp(): Express {
         res.json({
           status: "ok",
           db: "connected",
+          runtime,
+          build,
           timestamp: new Date().toISOString(),
         });
       } catch (error) {
         res.status(503).json({
           status: "degraded",
           db: "connected_but_failing",
+          runtime,
+          build,
           error: error instanceof Error ? error.message : "Unknown error",
           timestamp: new Date().toISOString(),
         });
@@ -152,6 +166,8 @@ export function createApp(): Express {
       res.status(503).json({
         status: "degraded",
         db: "unavailable",
+        runtime,
+        build,
         timestamp: new Date().toISOString(),
       });
     }
