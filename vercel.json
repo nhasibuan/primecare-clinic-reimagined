@@ -18,6 +18,10 @@
       "destination": "/api/index"
     },
     {
+      "source": "/livez",
+      "destination": "/api/index"
+    },
+    {
       "source": "/manus-storage/(.*)",
       "destination": "/api/index"
     },
