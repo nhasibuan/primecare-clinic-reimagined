@@ -937,6 +937,7 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `260ee0a` · 2026-12-05 · fix(ops): keep fail-open across worker deploys
 - `e669de0` · 2026-12-05 · feat(failover): route the Worker live, fail open, and add the drills
 - `8bf0a62` · 2026-12-05 · feat(failover): worker that switches to the mirror, staged behind a route
 - `e0186c4` · 2026-12-05 · feat(failover): idempotent submissions, shared limiter for serverless, static fallback
@@ -944,7 +945,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `cbb8a8f` · 2026-12-05 · fix(vercel): route /livez to the function instead of the SPA fallback
 - `a367e5d` · 2026-12-05 · feat(ops): split liveness from deep health, report runtime and build
 - `768f83e` · 2026-12-03 · fix(deploy): commit a Vercel function shim so the path resolves pre-build
-- `bc48781` · 2026-12-03 · fix(deploy): bundle the Vercel function entry
 <!-- recent-changes:end -->
 
 ## Contributing
