@@ -962,6 +962,7 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `90c519c` · 2026-12-06 · docs(dd): measure Neon compute uptime instead of guessing at it
 - `dde2247` · 2026-12-06 · feat(resilience): server-side OAuth state, derived idempotency, auth throttles, due diligence
 - `7cc1df7` · 2026-12-05 · fix(auth): give the started login 30 minutes, not 10
 - `fa6f9e1` · 2026-12-05 · fix(auth): name the account that was refused, and stop handing JSON to people
@@ -969,7 +970,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `166a2e7` · 2026-12-05 · fix(auth): usable Auth0 sign-in — public PKCE client, pinned auth routes
 - `e539464` · 2026-12-05 · fix(auth): keep the Auth0 subject inside the openId column
 - `263d852` · 2026-12-05 · docs: how the Auth0 sign-in is wired and how to add a colleague
-- `99ec3ad` · 2026-12-05 · feat(auth): allow an existing admin row to sign in through Auth0
 <!-- recent-changes:end -->
 
 ## Contributing
