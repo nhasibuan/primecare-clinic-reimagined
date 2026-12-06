@@ -38,7 +38,7 @@ Identity: Auth0 tenant dev-kinrda1eg5t0oyqt (OIDC, PKCE, public client)
 | --- | --- | --- | --- | --- |
 | Cloudflare (DNS, proxy, Worker, Tunnel) | Free | 100,000 Worker requests/day, 10 ms CPU/request, unlimited tunnel | Worker stops; **fail-open means traffic goes straight to the VPS** — site up, failover lost | Worker route + fail_open read from API; quota behaviour from docs |
 | Vercel | **Hobby** | 100 GB transfer, 1M invocations, 4 CPU-h **and non-commercial use only** | Plan paused for 30 days on overage; commercial use violates ToS | Deployments observed; **ToS interpretation UNVERIFIED** (it is policy, not an API) |
-| Neon | Free | 1 GB storage, **100 CU-hours/month**, 2 CU max, scale-to-zero | Connections drop and new ones are refused: **both deployments fail together** | Endpoint settings read (`suspend_timeout_seconds: 0`); **CU-hour consumption UNVERIFIED** (consumption API needs Launch plan) |
+| Neon | Free | 1 GB storage, **100 CU-hours/month**, 2 CU max, scale-to-zero after 5 min (fixed on Free) | Connections drop and new ones are refused: **both deployments fail together** | **Measured**: `pg_postmaster_start_time()` = 2026-11-29 07:26 UTC, i.e. the compute has been up **6 d 17 h without suspending**. The endpoint reports `suspend_timeout_seconds: 0` (never) and the API refuses to change it (`412 modifying the suspend interval is not permitted on this account`). At 0.25 CU minimum that is ≈182 CU-h/month against 100 allowed, so the quota is on course to run out mid-cycle |
 | Auth0 | Free | 25,000 MAU, unlimited social, 5 orgs, MFA available | Login blocked when MAU exceeded | Tenant in use; MAU count **UNVERIFIED** |
 | Resend | Free | 3,000 emails/month, 100/day | Sends fail (alerts lost) | `SENT http=200` in the notify log |
 | UptimeRobot | Free | 50 monitors, 5-minute interval, email alerts | No alerts | 5 monitors present, status 2 |
@@ -117,11 +117,11 @@ automatically today.
 ## 9. Open items
 
 1. `verify_check` table still exists in the production database (drop needs approval; it is a DDL change on live data).
-2. Neon refuses to change `suspend_timeout_seconds` via API (`412 modifying the suspend interval is not permitted on this account`) — must be done in the Neon console if the plan allows it.
+2. **Neon is not scaling to zero.** Measured 6 d 17 h of continuous Postgres uptime while `suspend_timeout_seconds` reads 0; the API refuses to change it (412). Consequences: ~182 CU-h/month against a 100 CU-h free allowance, and when it runs out **both runtimes lose the database**. Fix paths: set the interval in the console (if the plan permits), recreate the project to get plan defaults (5 min), or move to Launch. Daily check: `npx tsx scripts/neonUptime.ts` — if uptime exceeds a day, it never suspended.
 3. Sipoli's Worker route has `fail_open: false`; the same failure mode the clinic site just fixed.
 4. Eleven legacy UptimeRobot monitors (`/cart`, `/register`, `/wp-admin`) are always "up" because the SPA answers 200 for any path — they add noise, not signal.
 5. Cold-start drill has not been run (it takes production down for the duration).
-6. Auth0 MAU usage, Neon CU-hour usage and Vercel bandwidth are all unmeasured.
+6. Auth0 MAU usage and Vercel bandwidth are unmeasured. Neon CU-hours are now *estimated from measured uptime* (see item 2), not read from the billing API.
 
 ## 10. Decision log
 
