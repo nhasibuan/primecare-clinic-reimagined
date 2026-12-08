@@ -36,7 +36,7 @@
 // second host was never used. Dedicated tunnels plus an explicit order is what
 // actually gives primary → standby → mirror.
 const DEFAULT_ORIGINS = [
-  "https://origin2.berkatinsani.id", // vm-33-253-rockylinux (primary)
+  "https://primary.berkatinsani.id", // vm-33-253-rockylinux (primary)
   "https://origin.berkatinsani.id",  // vm-17-99-ubuntu (standby)
 ];
 const BACKUP = "https://primecare-clinic-reimagined.vercel.app";

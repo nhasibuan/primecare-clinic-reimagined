@@ -70,7 +70,7 @@ drills racing for one scratch-database name is not).
   connector until the Worker fell through to Vercel. The healthy second host was
   never used. Connectors are tunnel-level redundancy, not application failover.
 * So each host has its own tunnel:
-  `origin2.berkatinsani.id` → `primecare-vm33` (vm-33),
+  `primary.berkatinsani.id` → `primecare-vm33` (vm-33),
   `origin.berkatinsani.id` → the original tunnel (vm-17).
   The Worker tries them in order and reports which one answered via
   `x-served-by: primary | standby-1 | vercel`.

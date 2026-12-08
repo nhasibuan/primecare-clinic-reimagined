@@ -26,4 +26,4 @@ zone_name = "berkatinsani.id"
 [vars]
 # Origin order: primary host first (its own tunnel), then the standby host (the
 # original tunnel). Both are tunnel-only hostnames, never the public one.
-ORIGINS = "https://origin2.berkatinsani.id,https://origin.berkatinsani.id"
+ORIGINS = "https://primary.berkatinsani.id,https://origin.berkatinsani.id"

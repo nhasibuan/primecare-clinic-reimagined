@@ -20,7 +20,7 @@ that could not be verified are marked **UNVERIFIED** and left open.*
 ## 2. Topology
 
 Since 2026-12-08 there are **two hosts** behind the edge: `vm-33-253-rockylinux`
-(primary, its own tunnel `origin2`) and `vm-17-99-ubuntu` (standby, tunnel
+(primary, its own tunnel `primary`) and `vm-17-99-ubuntu` (standby, tunnel
 `origin`). The Worker tries primary → standby → Vercel and labels the answer with
 `x-served-by`. Operations timers (watchdog, weekly report, backup, drill) run on
 the primary only, so a standby cannot duplicate alerts or race a backup. See
