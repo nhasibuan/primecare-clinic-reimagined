@@ -285,12 +285,17 @@ systemctl is-active --quiet cloudflared && ok "cloudflared active" || warn "clou
 
 step "operations timers (role: $ROLE)"
 if [ "$ROLE" = "primary" ]; then
-  systemctl enable --now primecare-watchdog.timer reverse-tunnel-healthcheck.timer \
+  systemctl enable --now primecare-watchdog.timer \
     primecare-uptime-weekly.timer primecare-pg-backup.timer primecare-pg-restore-drill.timer >/dev/null 2>&1 || true
-  ok "watchdog, tunnel healthcheck, weekly report, backup, restore drill enabled"
+  # Deliberately NOT enabled: reverse-tunnel-healthcheck.timer. It guards the
+  # Muse → bastion reverse SSH tunnel, which lives on one specific host
+  # (vm-17, listener 127.0.0.1:2222). Enabling it here restarts a tunnel this
+  # machine does not serve.
+  systemctl disable --now reverse-tunnel-healthcheck.timer >/dev/null 2>&1 || true
+  ok "watchdog, weekly report, backup, restore drill enabled (muse tunnel check left alone)"
 else
   # A standby that also emails and dumps would double every notification.
-  systemctl disable --now primecare-watchdog.timer reverse-tunnel-healthcheck.timer \
+  systemctl disable --now primecare-watchdog.timer \
     primecare-uptime-weekly.timer primecare-pg-backup.timer primecare-pg-restore-drill.timer >/dev/null 2>&1 || true
   ok "timers left off (standby): the app and the tunnel still serve traffic"
 fi
