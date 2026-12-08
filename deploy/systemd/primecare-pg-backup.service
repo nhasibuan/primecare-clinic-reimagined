@@ -1,0 +1,15 @@
+[Unit]
+Description=PrimeCare encrypted Postgres backup (Neon)
+Documentation=file:/g/primecare-clinic-reimagined/deploy/primecare-pg-backup.sh
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/bin/primecare-pg-backup.sh
+Nice=10
+IOSchedulingClass=idle
+# A silent failure is how the MySQL backup died: no output, no alert.
+StandardOutput=journal
+StandardError=journal

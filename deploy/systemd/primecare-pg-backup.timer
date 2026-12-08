@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily PrimeCare Postgres backup
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+RandomizedDelaySec=600
+Persistent=true
+Unit=primecare-pg-backup.service
+
+[Install]
+WantedBy=timers.target

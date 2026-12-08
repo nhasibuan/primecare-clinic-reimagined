@@ -1,0 +1,12 @@
+[Unit]
+Description=Periodic health check reverse SSH tunnel
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+Persistent=true
+Unit=reverse-tunnel-healthcheck.service
+
+[Install]
+WantedBy=timers.target

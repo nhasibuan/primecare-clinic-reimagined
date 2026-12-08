@@ -1,0 +1,15 @@
+[Unit]
+Description=PrimeCare monthly Postgres restore drill
+Documentation=file:/g/primecare-clinic-reimagined/deploy/primecare-pg-restore-drill.sh
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/bin/primecare-pg-restore-drill.sh
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=1800
+StandardOutput=journal
+StandardError=journal

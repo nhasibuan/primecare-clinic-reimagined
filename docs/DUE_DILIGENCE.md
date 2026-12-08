@@ -73,7 +73,7 @@ is a deliberate scope limit and must be stated to the clinic, not hidden.
 | RPO | 0 for committed writes (single database) | — |
 | RTO (app process) | seconds | drill |
 | RTO (host loss) | hours — rebuild from git + Neon | untested |
-| Backups | **NONE for the live database.** The VPS has `primecare-backup.sh` + `primecare-restore-drill.sh`, but both timers are **disabled**, the backup service last ran 2026-11-29 02:36 and **failed** (exit 1), and the script dumps MySQL/MariaDB — obsolete since the move to Neon Postgres. Newest artifact in `/root/backups` is a pre-Neon MariaDB dump from 2026-11-29 | `systemctl is-enabled` (disabled), journal (failed), `ls /root/backups` |
+| Backups | **Fixed 2026-12-08.** `primecare-pg-backup.sh` dumps Neon with `pg_dump 18 -Fc`, encrypts (AES-256, passphrase from the vault), verifies by decrypting and parsing with `pg_restore --list`, prunes to 14, and emails the outcome. Daily at 02:30 via `primecare-pg-backup.timer`. The monthly drill creates a scratch database on Neon, restores the newest archive, compares row counts and proves PII still decrypts, then drops it. **The previous state was no backup at all** — the MySQL-era script had been failing since 2026-11-29 with its timer disabled | `systemctl list-timers` (next 02:31), `/root/restore-drill-report.txt` (PASS: 10 tables matched, 7 PII fields decrypted, 0 unreadable), `SENT http=200` in the notify log |
 | Cold start | Neon suspends when idle; first query pays the wake-up | **UNVERIFIED** — `drillColdStart.sh` exists but has not been run |
 
 ## 6. Security controls (as built)
@@ -108,7 +108,7 @@ automatically today.
 | R3 | Worker daily quota exhausted | Low | Failover silently lost | Fail-open keeps the site up | Worker request-limit notification (dashboard) |
 | R4 | Cloudflare outage | Low | Everything down | Nothing (accepted) | — |
 | R5 | VPS host loss | Low | Downtime until rebuild; **data unrecoverable** (no live backup) | Git + Neon (Neon keeps its own history) | Provider incident |
-| R11 | Silent data loss (bad migration, accidental delete) | Medium | Data gone with no restore point | **Nothing today** — see item 7 | Any destructive change |
+| R11 | Silent data loss (bad migration, accidental delete) | Medium | Restore from the last daily archive — up to 24 h of loss | Daily encrypted dump + monthly proven restore | Any destructive change |
 | R6 | Admin email account takeover | Low–Medium | Full data access | Auth0 allowlist, audit log | Unknown-login alert |
 | R7 | Auth flow broken by cookie loss | **Fixed** | Login impossible | Redis state store + cookie fallback | — (regression test in place) |
 | R8 | Double appointment on retry | Low | Duplicate record | Unique idempotency key (client or derived) | — |

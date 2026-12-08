@@ -1,0 +1,13 @@
+[Unit]
+Description=Health check reverse SSH tunnel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/reverse-tunnel-healthcheck.sh
+# --- Alert opsional (buka komentar sesuai kebutuhan) ---
+#Environment=RT_HEALTH_WEBHOOK=https://example.invalid/hooks/xxx
+#Environment=RT_HEALTH_CMD=/usr/local/bin/notify-tunnel.sh
+#Environment=RT_HEALTH_DEEP=1
+#Environment=RT_HEALTH_COOLDOWN=1800

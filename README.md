@@ -553,6 +553,12 @@ This application implements **defense-in-depth** with multiple security layers:
 | **Data Minimization**      | No clinical notes stored; patient names redacted on public OSD                                                                                                                                                                                                                                                     |
 | **Request Tracing**        | Unique `x-request-id` on every request for log correlation                                                                                                                                                                                                                                                         |
 
+## High availability
+
+[`docs/HIGH_AVAILABILITY.md`](./docs/HIGH_AVAILABILITY.md) describes the two-host topology, the split of duties between primary and standby, what HA does and does not cover (**the database is still a single point of failure**), and the cutover runbook with rollback. Provisioning a second host is one idempotent script: `deploy/provision-primecare-host.sh`.
+
+Database backups are separate from failover: `deploy/primecare-pg-backup.sh` dumps Neon daily (encrypted, verified), and `deploy/primecare-pg-restore-drill.sh` proves the archive restores into a scratch database every month — row counts compared, PII decryption checked.
+
 ## Due diligence
 
 [`docs/DUE_DILIGENCE.md`](./docs/DUE_DILIGENCE.md) is the reviewable version of everything above: provider plans and the exact thresholds where each one breaks, data inventory and retention, what failover does and does not cover (it covers the application, **not** the database), the risk register with triggers, and the decisions behind the architecture — including the ones that were reversed after they failed in production.
