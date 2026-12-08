@@ -25,6 +25,24 @@ import { buildId } from "./health";
 
 const SHA = /^[0-9a-f]{40}$/;
 
+/**
+ * The stamp written next to the built artefacts (`dist/build-sha`).
+ *
+ * This is the only source that cannot drift: it travels with the bundle, so
+ * `/livez` reports the commit the running code was built from even if the
+ * checkout has moved on or `.git` is absent (a host provisioned by rsync).
+ * Found the hard way: a host that pulled a newer commit without rebuilding kept
+ * reporting the old build while the files changed underneath it.
+ */
+export function buildShaFromDist(cwd: string = process.cwd()): string | null {
+  try {
+    const sha = readFileSync(join(cwd, "dist", "build-sha"), "utf8").trim();
+    return SHA.test(sha) ? sha : null;
+  } catch {
+    return null;
+  }
+}
+
 export function gitHead(cwd: string = process.cwd(), timeoutMs = 1500): string | null {
   try {
     const sha = execFileSync("git", ["rev-parse", "HEAD"], {
@@ -58,7 +76,7 @@ export function headFromDotGit(cwd: string = process.cwd()): string | null {
 /** Fills GIT_SHA when the environment did not provide one. Idempotent. */
 export function stampBuildSha(env: NodeJS.ProcessEnv = process.env): string {
   if (buildId(env) === "unknown") {
-    const sha = gitHead() ?? headFromDotGit();
+    const sha = buildShaFromDist() ?? gitHead() ?? headFromDotGit();
     if (sha) env.GIT_SHA = sha;
   }
   return buildId(env);

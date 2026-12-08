@@ -1,8 +1,8 @@
 # High availability — two hosts, one database
 
-*Target state: `vm-33-253-rockylinux` (100.88.49.106) primary, `vm-17-99-ubuntu`
-(100.89.82.20) standby. Written 2026-12-08; the section "What is already true"
-was verified by running the commands shown.*
+*Live since 2026-12-08: `vm-33-253-rockylinux` (100.88.49.106) primary,
+`vm-17-99-ubuntu` (100.89.82.20) standby. Every claim below was measured by
+running the drill shown, including the one that turned out to be wrong.*
 
 ## 1. What HA means here, and what it does not
 
@@ -60,16 +60,38 @@ and dumping the same database is how a quiet standby turns into a noisy one
 (duplicate alerts) and a slow one (two 16 KB dumps is harmless, two restore
 drills racing for one scratch-database name is not).
 
-## 4. Cloudflare side (no change required)
+## 4. Cloudflare side
 
-* Both hosts run **the same tunnel token**, so the tunnel has two connectors and
-  Cloudflare balances between them. A host that dies is simply removed from the
-  pool — this is the failover for the origin, and it needs no Worker edit.
+* **Two tunnels, one per host, deliberately.** The first attempt gave both hosts
+  the *same* tunnel token so the tunnel had two connectors. Measured on
+  2026-12-08: that does **not** fail over at the application level. Cloudflare
+  keeps sending traffic to a connector whose tunnel is healthy, even when the
+  process behind it is dead; stopping the app on one host produced 502s from that
+  connector until the Worker fell through to Vercel. The healthy second host was
+  never used. Connectors are tunnel-level redundancy, not application failover.
+* So each host has its own tunnel:
+  `origin2.berkatinsani.id` → `primecare-vm33` (vm-33),
+  `origin.berkatinsani.id` → the original tunnel (vm-17).
+  The Worker tries them in order and reports which one answered via
+  `x-served-by: primary | standby-1 | vercel`.
 * `PRIMARY_ORIGIN` stays `https://origin.berkatinsani.id`.
 * The Worker still fails over to Vercel on 5xx/timeout/unreachable, and still
   never fails over `/api/auth0/*` or `/api/auth/*`.
 * Fail-open on the route stays on: an exhausted Worker quota bypasses the Worker
   rather than returning Error 1027.
+
+## 4b. Measured drill (2026-12-08)
+
+```
+1. baseline                       primary   vps
+2. stop the app on vm-33          standby-1 vps      ← automatic, no human, no Vercel
+3. stop the app on vm-17 as well  vercel    vercel   ← the third layer
+4. start both again               primary   vps      ← back to normal
+```
+
+Command: stop `primecare` on each host in turn and read `x-served-by` +
+`runtime` from `https://www.berkatinsani.id/livez`. Recovery needs no action
+beyond starting the service.
 
 ## 5. Known limitations (stated, not hidden)
 
@@ -131,7 +153,7 @@ bash provision-primecare-host.sh --source-host 100.89.82.20 --role secondary   #
 | Check | Expected |
 | --- | --- |
 | `curl https://www.berkatinsani.id/livez` | `{"runtime":"vps","build":"<head>"}` |
-| Stop the primary app for 30 s | The site still answers (the standby's connector serves it) |
+| Stop the primary app for 30 s | The site still answers, `x-served-by: standby-1` |
 | `pnpm drill:failover` on the primary | Failover to Vercel still works for the case where *both* hosts are down |
 | `primecare-pg-backup.service` on the primary | New archive in `/root/backups/pg`, `SENT http=200` in `/root/primecare-notify.log` |
 | Standby timers | `systemctl list-timers | grep primecare` shows nothing enabled on the standby |

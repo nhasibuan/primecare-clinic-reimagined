@@ -19,6 +19,13 @@ that could not be verified are marked **UNVERIFIED** and left open.*
 
 ## 2. Topology
 
+Since 2026-12-08 there are **two hosts** behind the edge: `vm-33-253-rockylinux`
+(primary, its own tunnel `origin2`) and `vm-17-99-ubuntu` (standby, tunnel
+`origin`). The Worker tries primary → standby → Vercel and labels the answer with
+`x-served-by`. Operations timers (watchdog, weekly report, backup, drill) run on
+the primary only, so a standby cannot duplicate alerts or race a backup. See
+`docs/HIGH_AVAILABILITY.md`.
+
 ```
 Visitor ── Cloudflare (DNS + proxy) ── Worker primecare-failover ──┬── origin.berkatinsani.id ── cloudflared ── VPS node:3000
                                                                    └── (failover) primecare-clinic-reimagined.vercel.app
@@ -107,7 +114,7 @@ automatically today.
 | R2 | Neon 100 CU-hour exhausted | Medium | **Total outage** (both runtimes) | None automatic; deep monitor | `/healthz` 503 or writes failing |
 | R3 | Worker daily quota exhausted | Low | Failover silently lost | Fail-open keeps the site up | Worker request-limit notification (dashboard) |
 | R4 | Cloudflare outage | Low | Everything down | Nothing (accepted) | — |
-| R5 | VPS host loss | Low | Downtime until rebuild; **data unrecoverable** (no live backup) | Git + Neon (Neon keeps its own history) | Provider incident |
+| R5 | Losing one host | Low | Brief blip at most | **Two hosts, measured**: app down on the primary → the standby serves; both down → the Vercel mirror; template + secrets reproducible from `deploy/` | Provider incident |
 | R11 | Silent data loss (bad migration, accidental delete) | Medium | Restore from the last daily archive — up to 24 h of loss | Daily encrypted dump + monthly proven restore | Any destructive change |
 | R6 | Admin email account takeover | Low–Medium | Full data access | Auth0 allowlist, audit log | Unknown-login alert |
 | R7 | Auth flow broken by cookie loss | **Fixed** | Login impossible | Redis state store + cookie fallback | — (regression test in place) |

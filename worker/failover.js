@@ -25,7 +25,20 @@
  *   blank page teaches nobody anything.
  */
 
-const DEFAULT_PRIMARY = "https://www.berkatinsani.id";
+// Origins, in the order they should be tried: the HA primary (its own tunnel),
+// then the standby host (the original tunnel), then the Vercel mirror.
+//
+// Why not one tunnel with two connectors? Measured on 2026-12-08: with the same
+// tunnel token on both hosts, Cloudflare balances between the connectors and
+// "stops sending traffic" to a connector only when the *tunnel* fails — not when
+// the application behind it does. Stopping the app on one host produced 502s
+// from that connector until the Worker fell through to Vercel, i.e. the healthy
+// second host was never used. Dedicated tunnels plus an explicit order is what
+// actually gives primary → standby → mirror.
+const DEFAULT_ORIGINS = [
+  "https://origin2.berkatinsani.id", // vm-33-253-rockylinux (primary)
+  "https://origin.berkatinsani.id",  // vm-17-99-ubuntu (standby)
+];
 const BACKUP = "https://primecare-clinic-reimagined.vercel.app";
 const PRIMARY_TIMEOUT_MS = 12_000;
 
@@ -43,12 +56,16 @@ const NO_FAILOVER_PREFIXES = ["/api/auth0/", "/api/auth/"];
 export default {
   async fetch(request, env) {
     // Overridable so the backup branch can be exercised without taking the
-    // real site down (set PRIMARY_ORIGIN to a dead host in a drill).
-    const PRIMARY = env?.PRIMARY_ORIGIN || DEFAULT_PRIMARY;
+    // real site down (set ORIGINS to a dead host in a drill).
+    const origins = (env?.ORIGINS ? env.ORIGINS.split(",") : DEFAULT_ORIGINS)
+      .map(value => value.trim())
+      .filter(Boolean);
     const incoming = new URL(request.url);
     const pinToPrimary = NO_FAILOVER_PREFIXES.some(prefix =>
       incoming.pathname.startsWith(prefix)
     );
+    // A stateful flow may be answered by either *host* (both have the tenant and
+    // their own state store) but never by the mirror, which has no tenant.
 
     // A request body can be read once. The clone must be taken *before* the
     // primary attempt, or a POST that has to fail over arrives at the mirror
@@ -56,24 +73,26 @@ export default {
     // a validation error instead of being recorded.
     const retrySource = request.clone();
 
-    const primaryUrl = new URL(incoming.pathname + incoming.search, PRIMARY);
-
     let fallbackReason = "";
 
-    try {
-      const primaryResponse = await fetch(
-        new Request(primaryUrl.toString(), request),
-        { signal: AbortSignal.timeout(PRIMARY_TIMEOUT_MS), redirect: "manual" }
-      );
-
-      if (primaryResponse.status < 500 || pinToPrimary) {
-        const out = new Response(primaryResponse.body, primaryResponse);
-        out.headers.set("x-served-by", "vps");
-        return out;
+    for (let index = 0; index < origins.length; index += 1) {
+      const origin = origins[index];
+      const originUrl = new URL(incoming.pathname + incoming.search, origin);
+      try {
+        const response = await fetch(
+          new Request(originUrl.toString(), request),
+          { signal: AbortSignal.timeout(PRIMARY_TIMEOUT_MS), redirect: "manual" }
+        );
+        if (response.status < 500) {
+          const out = new Response(response.body, response);
+          out.headers.set("x-served-by", index === 0 ? "primary" : `standby-${index}`);
+          return out;
+        }
+        fallbackReason = `origin${index + 1}_${response.status}`;
+      } catch (error) {
+        fallbackReason =
+          (error?.name === "TimeoutError" ? "timeout" : "unreachable") + `_origin${index + 1}`;
       }
-      fallbackReason = `upstream_${primaryResponse.status}`;
-    } catch (error) {
-      fallbackReason = error?.name === "TimeoutError" ? "timeout" : "unreachable";
     }
 
     // Auth paths stop here: the mirror cannot finish a login it did not start.
