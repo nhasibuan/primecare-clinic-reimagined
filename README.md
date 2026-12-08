@@ -968,6 +968,7 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `3a16807` · 2026-12-08 · feat(ops): real Postgres backups, a proven restore drill, and a two-host HA plan
 - `0b47bcc` · 2026-12-08 · docs(dd): correct the backup claim — there is no live database backup
 - `90c519c` · 2026-12-06 · docs(dd): measure Neon compute uptime instead of guessing at it
 - `dde2247` · 2026-12-06 · feat(resilience): server-side OAuth state, derived idempotency, auth throttles, due diligence
@@ -975,7 +976,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `fa6f9e1` · 2026-12-05 · fix(auth): name the account that was refused, and stop handing JSON to people
 - `b2e7bed` · 2026-12-05 · chore(docs): test count after the Auth0 fixes
 - `166a2e7` · 2026-12-05 · fix(auth): usable Auth0 sign-in — public PKCE client, pinned auth routes
-- `e539464` · 2026-12-05 · fix(auth): keep the Auth0 subject inside the openId column
 <!-- recent-changes:end -->
 
 ## Contributing
