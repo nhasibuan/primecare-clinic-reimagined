@@ -73,7 +73,7 @@ is a deliberate scope limit and must be stated to the clinic, not hidden.
 | RPO | 0 for committed writes (single database) | — |
 | RTO (app process) | seconds | drill |
 | RTO (host loss) | hours — rebuild from git + Neon | untested |
-| Backups | weekly `pg_dump` + systemd backup/restore-drill timers on the VPS | unit list |
+| Backups | **NONE for the live database.** The VPS has `primecare-backup.sh` + `primecare-restore-drill.sh`, but both timers are **disabled**, the backup service last ran 2026-11-29 02:36 and **failed** (exit 1), and the script dumps MySQL/MariaDB — obsolete since the move to Neon Postgres. Newest artifact in `/root/backups` is a pre-Neon MariaDB dump from 2026-11-29 | `systemctl is-enabled` (disabled), journal (failed), `ls /root/backups` |
 | Cold start | Neon suspends when idle; first query pays the wake-up | **UNVERIFIED** — `drillColdStart.sh` exists but has not been run |
 
 ## 6. Security controls (as built)
@@ -107,7 +107,8 @@ automatically today.
 | R2 | Neon 100 CU-hour exhausted | Medium | **Total outage** (both runtimes) | None automatic; deep monitor | `/healthz` 503 or writes failing |
 | R3 | Worker daily quota exhausted | Low | Failover silently lost | Fail-open keeps the site up | Worker request-limit notification (dashboard) |
 | R4 | Cloudflare outage | Low | Everything down | Nothing (accepted) | — |
-| R5 | VPS host loss | Low | Downtime until rebuild | Git + Neon; runbook exists | Provider incident |
+| R5 | VPS host loss | Low | Downtime until rebuild; **data unrecoverable** (no live backup) | Git + Neon (Neon keeps its own history) | Provider incident |
+| R11 | Silent data loss (bad migration, accidental delete) | Medium | Data gone with no restore point | **Nothing today** — see item 7 | Any destructive change |
 | R6 | Admin email account takeover | Low–Medium | Full data access | Auth0 allowlist, audit log | Unknown-login alert |
 | R7 | Auth flow broken by cookie loss | **Fixed** | Login impossible | Redis state store + cookie fallback | — (regression test in place) |
 | R8 | Double appointment on retry | Low | Duplicate record | Unique idempotency key (client or derived) | — |
