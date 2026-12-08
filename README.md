@@ -968,6 +968,7 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `6f15209` · 2026-12-08 · fix(ha): the muse reverse-tunnel check belongs to the bastion, not to every primary
 - `970a2a1` · 2026-12-08 · feat(ha): primary on vm-33, standby on vm-17, ordered origins in the Worker
 - `3a16807` · 2026-12-08 · feat(ops): real Postgres backups, a proven restore drill, and a two-host HA plan
 - `0b47bcc` · 2026-12-08 · docs(dd): correct the backup claim — there is no live database backup
@@ -975,7 +976,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `dde2247` · 2026-12-06 · feat(resilience): server-side OAuth state, derived idempotency, auth throttles, due diligence
 - `7cc1df7` · 2026-12-05 · fix(auth): give the started login 30 minutes, not 10
 - `fa6f9e1` · 2026-12-05 · fix(auth): name the account that was refused, and stop handing JSON to people
-- `b2e7bed` · 2026-12-05 · chore(docs): test count after the Auth0 fixes
 <!-- recent-changes:end -->
 
 ## Contributing
