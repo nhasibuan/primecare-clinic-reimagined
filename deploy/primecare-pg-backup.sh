@@ -21,8 +21,6 @@ ENV_FILE="${ENV_FILE:-/root/secrets/primecare.env}"
 VAULT="${VAULT:-/root/secrets/primecare-secrets.asc}"
 VAULT_KEY="${VAULT_KEY:-/root/secrets/master-passphrase.txt}"
 NOTIFY="${NOTIFY:-/usr/local/lib/primecare-notify.sh}"
-PG_DUMP="${PG_DUMP:-/usr/lib/postgresql/18/bin/pg_dump}"
-PG_RESTORE="${PG_RESTORE:-/usr/lib/postgresql/18/bin/pg_restore}"
 KEEP_DAILY="${KEEP_DAILY:-14}"
 MIN_BYTES="${MIN_BYTES:-20000}"
 
@@ -36,6 +34,23 @@ fail() {
   [ -x "$NOTIFY" ] && bash "$NOTIFY" "PrimeCare backup FAILED" "$*" >/dev/null 2>&1
   exit 1
 }
+
+# Locate a Postgres 18 client. The major version must match the server (Neon
+# runs 18) or pg_dump refuses to connect, so "some pg_dump" is not good enough.
+# Debian/Ubuntu keep clients in /usr/lib/postgresql/<v>/bin, PGDG on RHEL in
+# /usr/pgsql-<v>/bin — this repo was originally deployed on the former and is
+# hosted on the latter, which is exactly how the first daily run failed with
+# "/usr/lib/postgresql/18/bin/pg_dump: No such file or directory".
+PG_BIN="${PG_BIN:-}"
+if [ -z "$PG_BIN" ]; then
+  for _dir in /usr/lib/postgresql/18/bin /usr/pgsql-18/bin /usr/local/pgsql/bin; do
+    if [ -x "$_dir/pg_dump" ] && [ -x "$_dir/pg_restore" ]; then PG_BIN="$_dir"; break; fi
+  done
+fi
+[ -n "$PG_BIN" ] || fail "no Postgres 18 client found (looked for pg_dump/pg_restore in /usr/lib/postgresql/18/bin, /usr/pgsql-18/bin) — install postgresql18-client or set PG_BIN"
+PG_DUMP="${PG_DUMP:-$PG_BIN/pg_dump}"
+PG_RESTORE="${PG_RESTORE:-$PG_BIN/pg_restore}"
+log "using postgres client at $PG_BIN ($("$PG_DUMP" --version 2>/dev/null))"
 
 # ── credentials ──────────────────────────────────────────────────────────────
 DATABASE_URL_UNPOOLED=$(grep -m1 '^DATABASE_URL_UNPOOLED=' "$ENV_FILE" | cut -d= -f2- | tr -d '"')

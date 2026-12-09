@@ -15,11 +15,19 @@ ENV_FILE="${ENV_FILE:-/root/secrets/primecare.env}"
 VAULT="${VAULT:-/root/secrets/primecare-secrets.asc}"
 VAULT_KEY="${VAULT_KEY:-/root/secrets/master-passphrase.txt}"
 NOTIFY="${NOTIFY:-/usr/local/lib/primecare-notify.sh}"
-PG_RESTORE="${PG_RESTORE:-/usr/lib/postgresql/18/bin/pg_restore}"
-PSQL="${PSQL:-/usr/lib/postgresql/18/bin/psql}"
 APP_DIR="${APP_DIR:-/g/primecare-clinic-reimagined}"
 REPORT="${REPORT:-/root/restore-drill-report.txt}"
 HISTORY="${HISTORY:-/root/restore-drill-history.log}"
+
+# Postgres 18 client, wherever this host keeps it (see primecare-pg-backup.sh).
+PG_BIN="${PG_BIN:-}"
+if [ -z "$PG_BIN" ]; then
+  for _dir in /usr/lib/postgresql/18/bin /usr/pgsql-18/bin /usr/local/pgsql/bin; do
+    if [ -x "$_dir/pg_restore" ] && [ -x "$_dir/psql" ]; then PG_BIN="$_dir"; break; fi
+  done
+fi
+PG_RESTORE="${PG_RESTORE:-$PG_BIN/pg_restore}"
+PSQL="${PSQL:-$PG_BIN/psql}"
 
 STAMP=$(date -u +%Y-%m-%dT%H%M%SZ)
 SCRATCH="primecare_drill_$(date -u +%Y%m%d%H%M%S)"
