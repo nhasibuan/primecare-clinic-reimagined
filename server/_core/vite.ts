@@ -5,6 +5,7 @@ import { nanoid } from "nanoid";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import viteConfig from "../../vite.config";
+import { classifyRoute, statusForRoute } from "./routePolicy";
 
 export async function setupVite(app: Express, server: Server) {
   const serverOptions = {
@@ -65,8 +66,23 @@ export function serveStatic(app: Express) {
     res.status(404).json({ error: "Asset not found" });
   });
 
-  // fall through to index.html if the file doesn't exist (SPA client-side routing)
-  app.use("*", (_req, res) => {
-    res.sendFile(path.resolve(distPath, "index.html"));
+  // Fall through to index.html for client-side routes — but with an honest
+  // status: 200 for the routes the app actually declares, 404 for anything
+  // else, so monitors and crawlers stop reading a soft-404 as "healthy".
+  // The policy (and its test) live in `routePolicy.ts`.
+  app.use("*", (req, res, next) => {
+    const kind = classifyRoute(req.method, req.originalUrl);
+    if (kind === "api") {
+      // An API path that reached the SPA fallback is a missing endpoint, not a
+      // page: JSON callers must never receive HTML.
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+    res
+      .status(statusForRoute(kind))
+      .set({ "X-Robots-Tag": kind === "spa" ? "noindex" : "noindex, nofollow" })
+      .sendFile(path.resolve(distPath, "index.html"), err => {
+        if (err) next(err);
+      });
   });
 }

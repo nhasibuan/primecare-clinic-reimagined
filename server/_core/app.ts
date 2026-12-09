@@ -27,9 +27,13 @@ import { getSessionCookieName, getSessionCookieOptions } from "./cookies";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { buildId, livezBody, runtimeName } from "./health";
+import { securityHeaders } from "./securityHeaders";
 
 export function createApp(): Express {
   const app = express();
+  // Do not advertise the framework: a version in a header is free
+  // reconnaissance and buys nothing.
+  app.disable("x-powered-by");
   // Only the loopback ingress (the Cloudflare tunnel on 127.0.0.1) is trusted
   // to set X-Forwarded-For. Trusting a hop count ("1") let a client that
   // reached the origin port directly forge its own IP and escape the per-IP
@@ -58,45 +62,13 @@ export function createApp(): Express {
   app.use(express.urlencoded({ limit: "1mb", extended: true }));
 
   // ── Security headers (defence-in-depth, complements reverse-proxy) ──
-  const cspBase = [
-    "default-src 'self'",
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://*.manus.space https://i.imgur.com https://*.imgur.com https://*.iili.io",
-    "font-src 'self'",
-    "connect-src 'self' https://*.manus.space https://challenges.cloudflare.com",
-    "frame-src https://www.youtube.com https://challenges.cloudflare.com",
-    "object-src 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-  ];
-  // Vite HMR injects inline scripts; production keeps strict self-only policy.
-  const cspDev = [
-    ...cspBase,
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com",
-  ].join("; ");
-  const cspProd = [
-    ...cspBase,
-    "script-src 'self' https://challenges.cloudflare.com",
-  ].join("; ");
-
+  // The policy itself lives in `securityHeaders.ts` so it is unit-tested
+  // rather than only observable on the wire. Image origins are derived from
+  // the object store's own public base URL instead of a remembered host.
+  const headerContext = { production: process.env.NODE_ENV === "production" };
   app.use((_req, res, next) => {
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("X-Frame-Options", "DENY");
-    res.setHeader("X-XSS-Protection", "0"); // modern browsers use CSP instead
-    res.setHeader(
-      "Content-Security-Policy",
-      process.env.NODE_ENV === "production" ? cspProd : cspDev
-    );
-    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-    res.setHeader(
-      "Permissions-Policy",
-      "camera=(), microphone=(), geolocation=()"
-    );
-    if (process.env.NODE_ENV === "production") {
-      res.setHeader(
-        "Strict-Transport-Security",
-        "max-age=63072000; includeSubDomains"
-      );
+    for (const [name, value] of Object.entries(securityHeaders(headerContext))) {
+      res.setHeader(name, value);
     }
     next();
   });
