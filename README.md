@@ -135,6 +135,29 @@ See [`.env.example`](.env.example) for all available variables and their descrip
 pnpm db:push
 ```
 
+### Neon platform setup (CLI)
+
+The project is declared in `neon.ts` (Postgres + two buckets: `a01` public_read,
+`uploads` private) and reconciled by the Neon CLI:
+
+```bash
+npm i -g neon@latest            # or: npx neon@latest …
+neon init -y --org-id org-lucky-art-57191199 \
+  --project-id little-darkness-60964397 --branch production \
+  --services postgres,object-storage
+neon deploy                     # alias of `neon config apply`; prints "No changes" when in sync
+neon env pull                   # DATABASE_URL, DATABASE_URL_UNPOOLED, AWS_* → .env.local
+```
+
+`neon init` preserves an existing `neon.ts`, writes only `.env.local` (gitignored)
+and never touches the production env file — production reads
+`/root/secrets/primecare.env` via systemd. `neon skills` needs Node ≥ 22.
+
+The env contract each service needs is: Postgres → `DATABASE_URL` (pooled, app)
+and `DATABASE_URL_UNPOOLED` (direct, migrations/dumps); Object Storage → the four
+`AWS_*` vars Neon injects plus this app's `S3_BUCKET`, `S3_BUCKET_PRIVATE` and
+`S3_PUBLIC_BASE_URL` (bucket names are app policy, not platform output).
+
 ### Importing existing (MySQL) data
 
 The Neon cutover is schema-only until the historical rows are imported. The
@@ -882,7 +905,7 @@ A codebase verification pass was executed against the live repository on **2026-
 | **Rate Limiter Design**                    | Pluggable interface, fail-over degradation  | `server/rateLimiter.ts`, `server/redisRateLimiter.ts`, `server/rateLimiterFactory.ts` | ✅ **Verified** | In-memory **true sliding window** (per-key event logs, bounded memory, LRU-style eviction) plus a Redis sorted-set adapter sharing identical semantics; `REDIS_URL` selects the distributed one via the factory, which keeps the local limiter as its fail-over target — a Redis outage degrades the quota's _scope_, never its _existence_. |
 | **Security Headers**                       | CSP, HSTS, X-Frame-Options                  | `server/_core/securityHeaders.ts` (+ test)                                            | ✅ **Verified** | Policy extracted from `app.ts` into a pure, unit-tested function. `frame-ancestors 'none'` now asserted alongside `X-Frame-Options: DENY`; `X-Powered-By` disabled. Image origins are **derived from `S3_PUBLIC_BASE_URL`** — the old policy named `https://*.manus.space`, a host that stopped existing when storage moved to Neon, so a redirect from `/manus-storage/*` would have been CSP-blocked silently. |
 | **Unknown paths**                          | 404 for anything the app does not declare   | `server/_core/routePolicy.ts` (+ test, incl. drift vs `App.tsx`)                      | ✅ **Verified** | The SPA used to answer 200 for every path, so monitors on `/cart`, `/wp-admin`, `/register` stayed green and crawlers indexed a soft-404. Declared routes still render with 200; everything else is served the shell with **404**. API paths that reach the fallback now return JSON 404, never HTML. |
-| **Offsite backup copy**                    | archive leaves the host                     | `deploy/primecare-pg-backup.sh` → `scripts/uploadBackup.mjs` (s3) or ssh               | ⚠️ **PARTIAL** | Adapter chain, first success wins: S3 verifies the object by reading it back (size + sha256); ssh copies to the HA standby and compares size. **S3 is currently unauthorized** (`403` on every request with the key id that matches; last successful use 2026-11-30) so the copy lands on the standby and the daily email is labelled `offsite degraded`. Rotation is the fix; the chain exists so an off-host copy keeps landing meanwhile. |
+| **Offsite backup copy**                    | archive leaves the host                     | `deploy/primecare-pg-backup.sh` → `scripts/uploadBackup.mjs` (s3) or ssh               | ⚠️ **PARTIAL** | Adapter chain, first success wins: S3 verifies the object by reading it back (size + sha256); ssh copies to the HA standby and compares size. **S3 writes are blocked from this host's egress** — `403` HTML from `awselb/2.0` for curl, the AWS SDK and the `neon` CLI alike, while the same credential writes `200` from the standby — so the copy lands on the standby and the daily email is labelled `offsite degraded`. Platform-side, not a credential: see DUE_DILIGENCE §9 item 11. |
 | **Mirror build drift**                     | failover serves the same build              | `deploy/primecare-build-drift.sh` + `.timer` (daily 08:00)                            | ✅ **Verified, and currently alerting** | Compares `/livez` build ids on primary and mirror, logs to `/root/primecare-build-drift.log`, emails on mismatch or unreachable. First run: primary `3a16807` vs mirror `91b5632` → alert sent. |
 | **PII Encryption**                         | AES-256-GCM field encryption                | `server/encryption.ts` + repositories                                                 | ✅ **Verified** | HKDF-SHA256 key derivation, `v1:` versioned envelope, pass-through when unconfigured, fail-fast enforced in production; columns widened (migration 0009) and envelope-capacity contract-tested. Key-ring rotation supported (`PII_ENCRYPTION_KEYS`, first key primary).                                                                      |
 | **Production Operations**                  | systemd units                               | `deploy/`                                                                             | ✅ **Verified** | `primecare.service`, daily encrypted backup timer, monthly restore-drill timer, uptime watchdog timer, and post-boot self-check service all present.                                                                                                                                                                                         |
