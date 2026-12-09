@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily PrimeCare build drift check (primary vs failover mirror)
+
+[Timer]
+OnCalendar=*-*-* 08:00:00
+Persistent=true
+RandomizedDelaySec=300
+Unit=primecare-build-drift.service
+
+[Install]
+WantedBy=timers.target
