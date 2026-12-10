@@ -414,7 +414,7 @@ export default function Home() {
           `}</style>
 
         <div className="relative z-10 mx-auto -mt-9 max-w-[1328px] px-5 lg:-mt-11 lg:px-10">
-          <div className="grid overflow-hidden rounded-[30px] bg-[#039CB7] text-white shadow-[0_18px_45px_rgba(3,156,183,.24)] sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid overflow-hidden rounded-[30px] bg-[linear-gradient(120deg,#007F98_0%,#076F6B_52%,#0B5F46_100%)] text-white shadow-[0_18px_45px_rgba(7,111,107,.28)] sm:grid-cols-2 lg:grid-cols-4">
             {[
               [
                 HeartHandshake,
@@ -452,7 +452,7 @@ export default function Home() {
                     <p className="text-sm font-extrabold leading-tight">
                       {title as string}
                     </p>
-                    <p className="mt-1 text-xs leading-5 text-white/78">
+                    <p className="mt-1 text-xs leading-5 text-white/90">
                       {detail as string}
                     </p>
                   </div>
