@@ -436,12 +436,12 @@ export default function Home() {
                 "Konfirmasi jadwal",
                 "Ajukan permintaan kunjungan atau gunakan WhatsApp sebagai alternatif",
               ],
-            ].map(([Icon, title, detail], i) => {
+            ].map(([Icon, title, detail]) => {
               const CareIcon = Icon as typeof HeartHandshake;
               return (
                 <div
                   key={title as string}
-                  className={`flex gap-3 px-5 py-6 sm:px-7 ${i > 0 ? "lg:border-l lg:border-white/20" : ""}`}
+                  className="flex gap-3 px-5 py-6 sm:px-7 lg:border-l lg:border-white/20"
                 >
                   <CareIcon
                     className="mt-0.5 shrink-0"
