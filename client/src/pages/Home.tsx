@@ -277,7 +277,7 @@ export default function Home() {
           >
             {[
               ["Beranda", "#top"],
-              ["Alur layanan", "#care"],
+              ["Dokter Kami", "#care"],
               ["Layanan", "#services"],
               ["Persiapan kunjungan", "#visit"],
               ["Informasi", "#journal"],
@@ -316,7 +316,7 @@ export default function Home() {
             <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
               {[
                 ["Beranda", "#top"],
-                ["Alur layanan", "#care"],
+                ["Dokter Kami", "#care"],
                 ["Layanan", "#services"],
                 ["Persiapan kunjungan", "#visit"],
                 ["Informasi", "#journal"],
@@ -735,7 +735,7 @@ export default function Home() {
                 Beranda
               </a>
               <a href="#care" className="hover:text-white">
-                Alur layanan
+                Dokter Kami
               </a>
               <a href="#locations" className="hover:text-white">
                 Lokasi
