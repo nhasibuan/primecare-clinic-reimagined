@@ -414,7 +414,7 @@ export default function Home() {
           `}</style>
 
         <div className="relative z-10 mx-auto -mt-9 max-w-[1328px] px-5 lg:-mt-11 lg:px-10">
-          <div className="grid overflow-hidden rounded-[30px] bg-[linear-gradient(120deg,#007F98_0%,#076F6B_52%,#0B5F46_100%)] text-white shadow-[0_18px_45px_rgba(7,111,107,.28)] sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid overflow-hidden rounded-[30px] bg-[#076F6B] text-white shadow-[0_18px_45px_rgba(7,111,107,.28)] sm:grid-cols-2 lg:grid-cols-4">
             {[
               [
                 HeartHandshake,
