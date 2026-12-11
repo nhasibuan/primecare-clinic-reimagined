@@ -414,7 +414,7 @@ export default function Home() {
           `}</style>
 
         <div className="relative z-10 mx-auto -mt-9 max-w-[1328px] px-5 lg:-mt-11 lg:px-10">
-          <div className="grid overflow-hidden rounded-[30px] bg-[#076F6B] text-white shadow-[0_18px_45px_rgba(7,111,107,.28)] sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid overflow-hidden rounded-[30px] bg-[#F2F7F5] text-[#173047] shadow-none sm:grid-cols-2 lg:grid-cols-4">
             {[
               [
                 HeartHandshake,
@@ -441,10 +441,10 @@ export default function Home() {
               return (
                 <div
                   key={title as string}
-                  className="flex gap-3 px-5 py-6 sm:px-7 lg:border-l lg:border-white/20"
+                  className="flex gap-3 px-5 py-6 sm:px-7 lg:border-l lg:border-[#173047]/10"
                 >
                   <CareIcon
-                    className="mt-0.5 shrink-0"
+                    className="mt-0.5 shrink-0 text-[#007F98]"
                     size={24}
                     strokeWidth={1.8}
                   />
@@ -452,7 +452,7 @@ export default function Home() {
                     <p className="text-sm font-extrabold leading-tight">
                       {title as string}
                     </p>
-                    <p className="mt-1 text-xs leading-5 text-white/90">
+                    <p className="mt-1 text-xs leading-5 text-[#496273]">
                       {detail as string}
                     </p>
                   </div>
@@ -462,7 +462,7 @@ export default function Home() {
           </div>
         </div>
 
-        <section id="services" className="bg-[#fbfaf5] py-24 lg:py-28">
+        <section id="services" className="bg-[#F2F7F5] py-24 lg:py-28">
           <div className="mx-auto max-w-[1400px] px-5 lg:px-10">
             <div className="mb-12 flex flex-wrap items-end justify-between gap-6">
               <div>
