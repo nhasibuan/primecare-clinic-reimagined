@@ -84,6 +84,29 @@ log "Deploying: ${NEW_COMMIT:0:7}"
 log "Installing dependencies (frozen lockfile)..."
 pnpm install --frozen-lockfile
 
+# The client half of the build reads VITE_* from the process environment (vite
+# envDir is the repo root, and .env.local holds only the Neon-managed vars, not
+# the Turnstile key). Without this the site ships with the key undefined, the
+# CAPTCHA widget never renders, and every visitor sees "CAPTCHA tidak tersedia"
+# even though the server-side secret is configured. Load the app env file here
+# so `pnpm build` sees the same values the runtime does.
+ENV_FILE="${APP_ENV_FILE:-/root/secrets/primecare.env}"
+if [ -r "$ENV_FILE" ]; then
+  log "Loading build-time env from $ENV_FILE"
+  set -a
+  # shellcheck disable=SC1090
+  . "$ENV_FILE"
+  set +a
+else
+  log "WARNING: $ENV_FILE not readable; VITE_* values will be missing from the client build"
+fi
+
+for required in VITE_TURNSTILE_SITE_KEY; do
+  if [ -z "${!required:-}" ]; then
+    log "WARNING: $required is not set — the client build will degrade that feature"
+  fi
+done
+
 log "Building..."
 pnpm build
 
