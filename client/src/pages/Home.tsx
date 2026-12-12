@@ -441,7 +441,8 @@ export default function Home() {
               return (
                 <div
                   key={title as string}
-                  className="flex gap-3 px-5 py-6 sm:px-7 lg:border-l lg:border-[#173047]/10"
+                  className="flex gap-3 px-5 py-6 sm:px-7 lg:border-l"
+                  style={{ borderLeftColor: "rgb(23 48 71 / 0.10)" }}
                 >
                   <CareIcon
                     className="mt-0.5 shrink-0 text-[#007F98]"
