@@ -74,17 +74,33 @@ const TURNSTILE_ALWAYS_PASS_TEST_SITE_KEY = "1x00000000000000000000AA";
 // reviewing requests know CAPTCHA was not verified.
 //
 // The warning panel only appears when:
-//   - siteKey is missing/empty AND
-//   - the CAPTCHA script failed to load (window.turnstile is undefined) AND
-//   - this is not a DEV test-key scenario
-function useCaptchaUnavailable(): boolean {
+//   - siteKey is missing/empty, OR
+//   - the Turnstile script genuinely failed / never produced its API in time
+//
+// It is deliberately recoverable. The previous version latched "unavailable"
+// on the first check and never reconsidered: a slow script load (mobile data,
+// a cold CDN edge) marked the form degraded for that visitor permanently, even
+// though Turnstile arrived a second later. It also ran twice — once in the
+// dialog and once inside the widget — so the two could disagree.
+//
+// Now: poll for the API up to CAPTCHA_WAIT_MS, treat only a real script error
+// or the deadline as failure, and expose retry() so a visitor can recover
+// without reloading the page.
+const CAPTCHA_WAIT_MS = 20_000;
+const CAPTCHA_POLL_MS = 250;
+
+type CaptchaStatus = { unavailable: boolean; retry: () => void };
+
+function useCaptchaStatus(): CaptchaStatus {
   const [unavailable, setUnavailable] = useState(false);
-  const checkRef = useRef(false);
+  const [attempt, setAttempt] = useState(0);
+
+  const retry = useCallback(() => {
+    setUnavailable(false);
+    setAttempt(current => current + 1);
+  }, []);
 
   useEffect(() => {
-    if (checkRef.current) return;
-    checkRef.current = true;
-
     const usesTestKey =
       import.meta.env.DEV &&
       new URLSearchParams(window.location.search).get("captchaTestKey") === "1";
@@ -93,29 +109,16 @@ function useCaptchaUnavailable(): boolean {
       : (import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined);
 
     if (!siteKey) {
-      // No site key configured — CAPTCHA is unavailable
       setUnavailable(true);
       return;
     }
-
-    // Site key exists — check if the Turnstile script loaded
-    const checkLoad = () => {
-      if (window.turnstile) {
-        setUnavailable(false);
-      } else {
-        // Script loaded but window.turnstile not initialized — still unavailable
-        setUnavailable(true);
-      }
-    };
 
     if (window.turnstile) {
       setUnavailable(false);
       return;
     }
 
-    // The widget component injects the script in its own effect, which may run
-    // after this one. Load (or reuse) it here and only mark CAPTCHA unavailable
-    // once the script actually fails or the API never appears.
+    let settled = false;
     let script = document.getElementById(
       TURNSTILE_SCRIPT_ID
     ) as HTMLScriptElement | null;
@@ -129,26 +132,49 @@ function useCaptchaUnavailable(): boolean {
       document.head.appendChild(script);
     }
 
-    const onLoad = () => setTimeout(checkLoad, 100);
-    const onError = () => setUnavailable(true);
-    script.addEventListener("load", onLoad, { once: true });
-    script.addEventListener("error", onError, { once: true });
-    const timer = setTimeout(checkLoad, 8000);
-
-    return () => {
-      clearTimeout(timer);
-      script?.removeEventListener("load", onLoad);
-      script?.removeEventListener("error", onError);
+    const onError = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      setUnavailable(true);
     };
-  }, []);
+    script.addEventListener("error", onError);
 
-  return unavailable;
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      if (settled) return;
+      if (window.turnstile) {
+        settled = true;
+        cleanup();
+        setUnavailable(false);
+        return;
+      }
+      if (Date.now() - startedAt >= CAPTCHA_WAIT_MS) {
+        settled = true;
+        cleanup();
+        setUnavailable(true);
+      }
+    }, CAPTCHA_POLL_MS);
+
+    function cleanup() {
+      window.clearInterval(timer);
+      script?.removeEventListener("error", onError);
+    }
+
+    return cleanup;
+  }, [attempt]);
+
+  return { unavailable, retry };
 }
 
 function AppointmentCaptcha({
   onTokenChange,
+  unavailable,
+  onRetry,
 }: {
   onTokenChange: (token: string) => void;
+  unavailable: boolean;
+  onRetry: () => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | undefined>(undefined);
@@ -158,10 +184,9 @@ function AppointmentCaptcha({
   const siteKey = usesTestKey
     ? TURNSTILE_ALWAYS_PASS_TEST_SITE_KEY
     : (import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined);
-  const captchaUnavailable = useCaptchaUnavailable();
 
   useEffect(() => {
-    if (!siteKey || !containerRef.current || captchaUnavailable) return;
+    if (!siteKey || !containerRef.current || unavailable) return;
     let disposed = false;
 
     const renderWidget = () => {
@@ -207,16 +232,23 @@ function AppointmentCaptcha({
         window.turnstile.remove(widgetIdRef.current);
       widgetIdRef.current = undefined;
     };
-  }, [onTokenChange, siteKey, captchaUnavailable]);
+  }, [onTokenChange, siteKey, unavailable]);
 
-  if (captchaUnavailable) {
+  if (unavailable) {
     return (
       <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">
         <AlertTriangle className="mr-1.5 inline-block h-4 w-4 align-text-bottom text-amber-600" />
         <span>
-          Verifikasi CAPTCHA tidak tersedia. Form akan menggunakan perlindungan
-          frekuensi & honeypot.
+          Verifikasi CAPTCHA tidak dapat dimuat. Form tetap dilindungi
+          pembatasan frekuensi &amp; honeypot.
         </span>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="ml-2 font-bold text-amber-900 underline underline-offset-2 hover:text-amber-950"
+        >
+          Coba lagi
+        </button>
       </div>
     );
   }
@@ -446,7 +478,10 @@ export default function AppointmentRequestDialog({
     form.consent &&
     (captchaEnabled ? captchaToken.length > 0 : true);
 
-  const captchaUnavailable = useCaptchaUnavailable();
+  const {
+    unavailable: captchaUnavailable,
+    retry: retryCaptcha,
+  } = useCaptchaStatus();
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -643,6 +678,8 @@ export default function AppointmentRequestDialog({
               <AppointmentCaptcha
                 key={captchaVersion}
                 onTokenChange={handleCaptchaToken}
+                unavailable={captchaUnavailable}
+                onRetry={retryCaptcha}
               />
             </div>
           )}
@@ -655,13 +692,17 @@ export default function AppointmentRequestDialog({
             </div>
           )}
 
-          {/* Warning when CAPTCHA widget fails to load but is enabled */}
+          {/* Warning when CAPTCHA is enabled but the widget could not load. The
+              duplicate panel that used to sit here repeated the inline notice
+              rendered by AppointmentCaptcha, so one failure showed two
+              identical warnings and made the form look more broken than it
+              was. The inline notice is the single source of truth now, and it
+              carries the retry action. */}
           {captchaEnabled && captchaUnavailable && (
             <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">
               <AlertTriangle className="mt-0.5 shrink-0 h-4 w-4 text-amber-600" />
               <span>
-                CAPTCHA tidak tersedia. Form menggunakan perlindungan frekuensi
-                & honeypot. Permintaan Anda akan ditinjau oleh staf.
+                Permintaan Anda akan ditinjau oleh staf sebelum dikonfirmasi.
               </span>
             </div>
           )}
