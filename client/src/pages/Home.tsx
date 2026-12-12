@@ -347,7 +347,7 @@ export default function Home() {
           className="relative isolate min-h-[480px] overflow-hidden selection:bg-[#C8E6F5]"
           style={{
             background:
-              "radial-gradient(120% 120% at 20% 10%, #E8F4FD 0%, #F5FBFF 35%, #FFFFFF 60%, #FFF8E7 100%)",
+              "radial-gradient(120% 120% at 20% 10%, #E8F4FD 0%, #F5FBFF 35%, #FFFFFF 60%, #FFF3E6 100%)",
           }}
         >
           <div className="absolute inset-0 pointer-events-none">
@@ -388,6 +388,10 @@ export default function Home() {
               </div>
             </div>
           </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-[linear-gradient(180deg,rgba(255,243,230,0)_0%,#FFF3E6_100%)]"
+          />
         </section>
         <style>{`
             @keyframes scroll-ltr {
@@ -413,8 +417,9 @@ export default function Home() {
             }
           `}</style>
 
-        <div className="relative z-10 mx-auto -mt-9 max-w-[1328px] px-5 lg:-mt-11 lg:px-10">
-          <div className="grid overflow-hidden rounded-[30px] bg-[#F2F7F5] text-[#173047] shadow-none sm:grid-cols-2 lg:grid-cols-4">
+        <div className="bg-[linear-gradient(180deg,#FFF3E6_0%,#FFE8D2_42%,#F7EFE3_78%,#F2F7F5_100%)]">
+          <div className="relative z-10 mx-auto -mt-9 max-w-[1328px] px-5 pb-12 lg:-mt-11 lg:px-10 lg:pb-16">
+            <div className="grid overflow-hidden rounded-[30px] bg-[#F2F7F5] text-[#173047] shadow-none sm:grid-cols-2 lg:grid-cols-4">
             {[
               [
                 HeartHandshake,
@@ -460,6 +465,7 @@ export default function Home() {
                 </div>
               );
             })}
+            </div>
           </div>
         </div>
 
