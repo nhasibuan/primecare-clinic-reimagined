@@ -25,8 +25,8 @@
  *   blank page teaches nobody anything.
  */
 
-// Origins, in the order they should be tried: the HA primary (its own tunnel),
-// then the standby host (the original tunnel), then the Vercel mirror.
+// Origins, in the order they should be tried: the primary host (its own
+// tunnel), then the Vercel mirror.
 //
 // Why not one tunnel with two connectors? Measured on 2026-12-08: with the same
 // tunnel token on both hosts, Cloudflare balances between the connectors and
@@ -34,10 +34,14 @@
 // the application behind it does. Stopping the app on one host produced 502s
 // from that connector until the Worker fell through to Vercel, i.e. the healthy
 // second host was never used. Dedicated tunnels plus an explicit order is what
-// actually gives primary → standby → mirror.
+// actually gives primary → mirror.
+//
+// The second VPS host (vm-17-99-ubuntu, `origin.berkatinsani.id`) was
+// decommissioned on 2026-12-12. It was never a working standby: DEPLOY_HOST
+// pointed at it, so it received every deploy to main by accident rather than by
+// policy, and it had drifted behind the primary. Removed rather than kept.
 const DEFAULT_ORIGINS = [
   "https://primary.berkatinsani.id", // vm-33-253-rockylinux (primary)
-  "https://origin.berkatinsani.id",  // vm-17-99-ubuntu (standby)
 ];
 const BACKUP = "https://primecare-clinic-reimagined.vercel.app";
 const PRIMARY_TIMEOUT_MS = 12_000;

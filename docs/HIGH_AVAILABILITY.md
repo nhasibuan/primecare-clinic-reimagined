@@ -1,8 +1,14 @@
-# High availability — two hosts, one database
+# High availability — one host, one mirror, one database
 
-*Live since 2026-12-08: `vm-33-253-rockylinux` (100.88.49.106) primary,
-`vm-17-99-ubuntu` (100.89.82.20) standby. Every claim below was measured by
-running the drill shown, including the one that turned out to be wrong.*
+*Live since 2026-12-08: `vm-33-253-rockylinux` (100.88.49.106) primary, with the
+Vercel deployment as the second layer. Every claim below was measured by running
+the drill shown, including the one that turned out to be wrong.*
+
+*Changed 2026-12-12: the `vm-17-99-ubuntu` standby (`origin.berkatinsani.id`)
+was decommissioned. It was never a real standby — `DEPLOY_HOST` pointed at it, so
+it received deploys to `main` by accident rather than by policy and drifted
+behind the primary, meaning a failover to it would have served a stale build.
+The Worker now targets the primary only and falls back to Vercel.*
 
 ## 1. What HA means here, and what it does not
 
@@ -11,13 +17,14 @@ running the drill shown, including the one that turned out to be wrong.*
 visitor ── www ──────►│  Worker primecare-failover (fail-open)            │
                       └───────┬───────────────────────────────┬──────────┘
                               │                               │ 5xx / timeout / unreachable
-                    origin.berkatinsani.id                 primecare-clinic-reimagined.vercel.app
-                              │                                       (third layer, same database)
+                    primary.berkatinsani.id                primecare-clinic-reimagined.vercel.app
+                              │                                       (second layer, same database)
                   ┌───────────┴────────────┐
-                  │ tunnel, 2 connectors   │
-        vm-33-253-rockylinux          vm-17-99-ubuntu
-        (primary: app+redis+tunnel)   (standby: app+redis+tunnel)
+                  │ tunnel, 1 connector    │
+        vm-33-253-rockylinux
+        (primary: app+redis+tunnel)
                   └───────────┬────────────┘
+
                               │
                      Neon Postgres (single instance, shared)
 ```

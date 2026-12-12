@@ -1,7 +1,7 @@
 # Failover router for the clinic site.
 #
 # The Worker owns www.berkatinsani.id and forwards every request to the tunnel
-# hostname `origin.berkatinsani.id`. It cannot fetch www.berkatinsani.id: a
+# hostname `primary.berkatinsani.id`. It cannot fetch www.berkatinsani.id: a
 # Worker that owns a hostname and fetches it re-enters itself (Cloudflare
 # answers 1042), which is why the tunnel carries a second, worker-only
 # hostname. The apex is deliberately not routed — a zone redirect rule already
@@ -24,6 +24,13 @@ pattern = "www.berkatinsani.id/*"
 zone_name = "berkatinsani.id"
 
 [vars]
-# Origin order: primary host first (its own tunnel), then the standby host (the
-# original tunnel). Both are tunnel-only hostnames, never the public one.
-ORIGINS = "https://primary.berkatinsani.id,https://origin.berkatinsani.id"
+# Single origin. The standby (vm-17-99-ubuntu, the original tunnel host) was
+# decommissioned on 2026-12-12: it received every deploy to main by accident
+# because DEPLOY_HOST pointed at it, so it drifted behind the primary and
+# would have served a stale build had it ever taken over. With no second VPS,
+# the chain is primary → Vercel mirror (see BACKUP in worker/failover.js).
+#
+# Consequence, deliberate: sign-in and other stateful paths cannot fall back to
+# the mirror (it has no OAuth tenant), so an outage of the primary takes
+# authentication down while the public pages keep serving.
+ORIGINS = "https://primary.berkatinsani.id"
