@@ -968,6 +968,7 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `a4861e0` · 2026-12-12 · feat(ui): "Dokter Kami" nav label, Layanan above the care section, trust bar dissolved into the page
 - `6e0cbad` · 2026-12-12 · chore(deps): tooling + data groups (supersedes #22, #24)
 - `148a84c` · 2026-12-08 · chore(ha): rename the primary origin to primary.berkatinsani.id
 - `6f15209` · 2026-12-08 · fix(ha): the muse reverse-tunnel check belongs to the bastion, not to every primary
@@ -975,7 +976,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `3a16807` · 2026-12-08 · feat(ops): real Postgres backups, a proven restore drill, and a two-host HA plan
 - `0b47bcc` · 2026-12-08 · docs(dd): correct the backup claim — there is no live database backup
 - `90c519c` · 2026-12-06 · docs(dd): measure Neon compute uptime instead of guessing at it
-- `dde2247` · 2026-12-06 · feat(resilience): server-side OAuth state, derived idempotency, auth throttles, due diligence
 <!-- recent-changes:end -->
 
 ## Contributing
