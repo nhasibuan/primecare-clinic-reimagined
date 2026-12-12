@@ -1000,6 +1000,7 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `1c84d57` · 2026-12-12 · fix(deploy): export VITE\_\* before the client build
 - `8e81ad4` · 2026-12-12 · fix(captcha): stop latching "unavailable", recover without a reload
 - `6200093` · 2026-12-12 · chore(ops): decommission the vm-17 standby, single origin -\> Vercel mirror
 - `d7a7857` · 2026-12-12 · feat(ops): tested security headers, honest 404s, off-site backup — and drop the Manus debug harness
@@ -1007,7 +1008,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `6e0cbad` · 2026-12-12 · chore(deps): tooling + data groups (supersedes #22, #24)
 - `148a84c` · 2026-12-08 · chore(ha): rename the primary origin to primary.berkatinsani.id
 - `6f15209` · 2026-12-08 · fix(ha): the muse reverse-tunnel check belongs to the bastion, not to every primary
-- `970a2a1` · 2026-12-08 · feat(ha): primary on vm-33, standby on vm-17, ordered origins in the Worker
 <!-- recent-changes:end -->
 
 ## Contributing
