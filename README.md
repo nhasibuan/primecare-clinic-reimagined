@@ -2,7 +2,7 @@
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.0-blue?logo=typescript)](https://www.typescriptlang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-347%20passing-brightgreen)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-367%20passing-brightgreen)](#testing)
 
 A production-hardened, full-stack TypeScript platform that runs both the public face and the daily operations of **Klinik Berkat Insani**, a healthcare clinic in Kotabaru, Kalimantan Selatan, Indonesia. A single codebase serves the marketing website, online appointment booking with layered anti-spam defenses, a WhatsApp follow-up workflow for staff, a waiting-room patient queue display, patient records management, and a complete admin CMS — all exposed through a type-safe tRPC API, persisted in Neon Postgres, shipped as one Node binary, and supervised in production by systemd units covering encrypted backups, restore drills, boot self-checks, and uptime watchdogs.
 
@@ -134,6 +134,29 @@ See [`.env.example`](.env.example) for all available variables and their descrip
 # Generate and apply migrations (DATABASE_URL_UNPOOLED)
 pnpm db:push
 ```
+
+### Neon platform setup (CLI)
+
+The project is declared in `neon.ts` (Postgres + two buckets: `a01` public_read,
+`uploads` private) and reconciled by the Neon CLI:
+
+```bash
+npm i -g neon@latest            # or: npx neon@latest …
+neon init -y --org-id org-lucky-art-57191199 \
+  --project-id little-darkness-60964397 --branch production \
+  --services postgres,object-storage
+neon deploy                     # alias of `neon config apply`; prints "No changes" when in sync
+neon env pull                   # DATABASE_URL, DATABASE_URL_UNPOOLED, AWS_* → .env.local
+```
+
+`neon init` preserves an existing `neon.ts`, writes only `.env.local` (gitignored)
+and never touches the production env file — production reads
+`/root/secrets/primecare.env` via systemd. `neon skills` needs Node ≥ 22.
+
+The env contract each service needs is: Postgres → `DATABASE_URL` (pooled, app)
+and `DATABASE_URL_UNPOOLED` (direct, migrations/dumps); Object Storage → the four
+`AWS_*` vars Neon injects plus this app's `S3_BUCKET`, `S3_BUCKET_PRIVATE` and
+`S3_PUBLIC_BASE_URL` (bucket names are app policy, not platform output).
 
 ### Importing existing (MySQL) data
 
@@ -574,7 +597,8 @@ pnpm docs:verify   # Fail when README claims drift from the codebase
 pnpm docs:changes  # Regenerate the README "Recent Changes" block
 ```
 
-**347 tests passing (1 skipped) across 39 test files**, covering:
+**367 tests passing (1 skipped) across 41 test files**, covering:
+*(measured 2026-12-10 after the security-header and 404-policy extraction; 347 at the previous commit. The skip is `server/turnstile.secret.test.ts`, which only runs when `TURNSTILE_SECRET_KEY` is in the environment.)*
 
 - Role resolution and admin management logic
 - Rate limiter behavior (window expiry, eviction; in-memory and Redis sorted-set)
@@ -761,7 +785,8 @@ The `deploy/` directory ships production systemd units — the app is supervised
 | Unit                                         | Schedule | Purpose                                                            |
 | -------------------------------------------- | -------- | ------------------------------------------------------------------ |
 | `primecare.service`                          | always   | Main application service                                           |
-| `primecare-backup.service` + `.timer`        | disabled | MySQL backup — retired after the Neon cutover                      |
+| `primecare-pg-backup.service` + `.timer`     | daily    | Encrypted Postgres dump → verified → emailed (needs a **Postgres 18 client**: `/usr/lib/postgresql/18/bin` on Debian, `/usr/pgsql-18/bin` from PGDG on RHEL — the script resolves either path, or set `PG_BIN`) |
+| `primecare-backup.service` + `.timer`        | retired  | MySQL backup — superseded by the Postgres pair above               |
 | `primecare-restore-drill.service` + `.timer` | monthly  | Automated restore drill (verifies backups are actually restorable) |
 | `primecare-watchdog.service` + `.timer`      | periodic | Uptime watchdog                                                    |
 | `primecare-bootcheck.service`                | on boot  | Post-boot self-check of the production stack                       |
@@ -780,6 +805,8 @@ Production deploys are triggered by pushes to `main` (or a manual `workflow_disp
 `deploy.sh` refuses to run over a dirty working tree, treats HTTP 200/503 on `/healthz` as "serving" (a database outage must not trigger a code rollback), and **auto-rolls-back** to the previously running commit if the app fails to come up. Every attempt appends one line to `/var/log/primecare-deploy.log` (UTC timestamp, `result`, prev/new commit, health code, `trigger=ci|manual`), so each deploy — including CI-triggered ones — is traceable on the VM independently of the Actions UI.
 
 **Required repository secrets** (Settings → Secrets and variables → Actions): `DEPLOY_SSH_KEY` (private key for VM SSH), `DEPLOY_HOST` (VM public IP — not the proxied domain), `DEPLOY_USER`.
+
+> ⚠️ **State as of 2026-12-10: history is restored, one commit is ahead of `main`.** `/g/primecare-clinic-reimagined` is a git checkout again (`main` tracking `origin/main`, plus `ops/pg-backup-client-path` carrying the Postgres-client fix and the documentation corrections). The running bundle is still `3a16807` — 7 commits behind `main` and behind the Vercel mirror (`91b5632`) — so a rebuild or restart would change what is served. Until the local commit is upstream, `deploy.sh` refuses at its `merge-base` check (by design); after it lands, `git checkout main && git reset --hard origin/main` and deploy deliberately, then compare `/livez.build` on both hosts.
 
 **Deploy-key hardening**: the deploy public key in the VM's `authorized_keys` is restricted with `command=".../deploy.sh",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty`, so it can only ever run the deploy script — never an arbitrary shell, port/agent forward, or PTY.
 
@@ -825,7 +852,7 @@ GET /healthz → { status: "ok", db: "connected", timestamp: "..." }
 - **Privacy-by-Design Architecture**: Strict data minimization avoids persisting clinical diagnosis notes in the web layer; patient names are dynamically redacted on public waiting-room displays, and WhatsApp follow-up logs preserve only telemetry/metadata. Sensitive PII columns are AES-256-GCM encrypted at rest with fail-fast production enforcement.
 - **Comprehensive Immutable Audit Trail**: Admin actions (user role alterations, queue resets, clinic profile updates, media uploads) are recorded with actor ID, entity reference, mutation detail, and remote IP address.
 - **Self-Healing Production Operations**: Neon point-in-time restore and branching, an uptime watchdog, post-boot self-checks, and a CI production-audit gate.
-- **Robust Automated Verification**: 212 tests passing across 24 suites provide high confidence in scheduling logic, role guards, fail-over and fail-closed behaviour, production port discipline, encryption envelopes, ciphertext capacity, PII key-ring rotation, limiter degradation observability, degradation alerting, and the README↔router contract.
+- **Robust Automated Verification**: 348 cases across 39 files (347 passing, 1 skipped where `.git` exists) provide high confidence in scheduling logic, role guards, fail-over and fail-closed behaviour, production port discipline, encryption envelopes, ciphertext capacity, PII key-ring rotation, limiter degradation observability, degradation alerting, and the README↔router contract.
 
 ### Weaknesses
 
@@ -866,19 +893,24 @@ GET /healthz → { status: "ok", db: "connected", timestamp: "..." }
 
 ## Fact Verification & System Integrity
 
-A codebase verification pass was executed against the live repository on **2026-10-02**, re-verified **2026-10-03** after the security remediation (session TTL, PII key rotation, README drift guard), re-run **2026-10-15** against the commit this README describes (rate-limiter fail-over, port discipline, expanded release gate), and independently re-run on **2026-10-17** (`vitest run`, `tsc --noEmit`, `pnpm docs:verify`, procedure-count recount) — all values below were confirmed unchanged:
+A codebase verification pass was executed against the live repository on **2026-10-02**, re-verified **2026-10-03** after the security remediation (session TTL, PII key rotation, README drift guard), re-run **2026-10-15** against the commit this README describes (rate-limiter fail-over, port discipline, expanded release gate), independently re-run on **2026-10-17** (`vitest run`, `tsc --noEmit`, `pnpm docs:verify`, procedure-count recount), and re-derived on the production host on **2026-12-10** — which is when the backup row below was found to be false, the drill was actually executed, and the deploy/provenance row was added. Values below carry the date they were last measured:
 
 | Claim / Specification                      | Target in Codebase                          | Verification Method                                                                   |     Status      | Notes                                                                                                                                                                                                                                                                                                                                        |
 | ------------------------------------------ | ------------------------------------------- | ------------------------------------------------------------------------------------- | :-------------: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Unit & Integration Tests**               | 347 passing, 1 skipped (39 files)           | `vitest run`                                                                          | ✅ **Verified** | 347 passed, 1 skipped across 37 test files, in ~19 s (2026-12-04 re-run).                                                                                                                                                                                                                                                                   |
+| **Unit & Integration Tests**               | 367 passing, 1 skipped (41 files)           | `vitest run`                                                                          | ✅ **Verified** | Measured 2026-12-10: 367 passed / 1 skipped in 16 s from the production checkout. The skip is `server/turnstile.secret.test.ts`, gated on `TURNSTILE_SECRET_KEY`. From a git-less export the two build-stamp cases fail (they read HEAD) — that is the handover defect fixed on 2026-12-10 by restoring history. |
 | **Type Checking**                          | Strict TypeScript 7                         | `tsc --noEmit`                                                                        | ✅ **Verified** | 0 errors across frontend and backend modules.                                                                                                                                                                                                                                                                                                |
 | **Production Build**                       | Client + Server bundles                     | `pnpm build`                                                                          | ✅ **Verified** | Vite client bundle (`dist/public/`) and esbuild ESM server (`dist/index.js`) generate cleanly.                                                                                                                                                                                                                                               |
 | **Database Schema**                        | 13 Postgres tables                          | `drizzle/schema.ts`                                                                   | ✅ **Verified** | Exactly 13 tables: `users`, `clinic_profiles`, `clinicians` (deprecated), `services`, `media_assets`, `appointment_requests`, `whatsapp_follow_up_activities`, `whatsapp_signature_templates`, `queue_entries`, `opening_schedules` (deprecated), `osd_settings`, `audit_logs`, `rate_limit_hits`.                                                              |
 | **tRPC API Procedures**                    | 40 API procedures (37 domain + 3 system)    | `server/routers/`                                                                     | ✅ **Verified** | 37 procedures across 8 domain sub-routers (`schedule`, `captcha`, `auth`, `appointments`, `clinic`, `queue`, `admin`, `assistant`) plus the system router (`health`, `notifyOwner`, `rateLimiterStatus`). Counted from the assembled `appRouter` and asserted against this table by `server/readmeFacts.test.ts`.                            |
 | **Rate Limiter Design**                    | Pluggable interface, fail-over degradation  | `server/rateLimiter.ts`, `server/redisRateLimiter.ts`, `server/rateLimiterFactory.ts` | ✅ **Verified** | In-memory **true sliding window** (per-key event logs, bounded memory, LRU-style eviction) plus a Redis sorted-set adapter sharing identical semantics; `REDIS_URL` selects the distributed one via the factory, which keeps the local limiter as its fail-over target — a Redis outage degrades the quota's _scope_, never its _existence_. |
-| **Security Headers**                       | CSP, HSTS, X-Frame-Options                  | `server/_core/index.ts`                                                               | ✅ **Verified** | Hardened custom middleware enforcing zero iframe embedding, strict CSP, and nosniff.                                                                                                                                                                                                                                                         |
+| **Security Headers**                       | CSP, HSTS, X-Frame-Options                  | `server/_core/securityHeaders.ts` (+ test)                                            | ✅ **Verified** | Policy extracted from `app.ts` into a pure, unit-tested function. `frame-ancestors 'none'` now asserted alongside `X-Frame-Options: DENY`; `X-Powered-By` disabled. Image origins are **derived from `S3_PUBLIC_BASE_URL`** — the old policy named `https://*.manus.space`, a host that stopped existing when storage moved to Neon, so a redirect from `/manus-storage/*` would have been CSP-blocked silently. |
+| **Unknown paths**                          | 404 for anything the app does not declare   | `server/_core/routePolicy.ts` (+ test, incl. drift vs `App.tsx`)                      | ✅ **Verified** | The SPA used to answer 200 for every path, so monitors on `/cart`, `/wp-admin`, `/register` stayed green and crawlers indexed a soft-404. Declared routes still render with 200; everything else is served the shell with **404**. API paths that reach the fallback now return JSON 404, never HTML. |
+| **Offsite backup copy**                    | archive leaves the host                     | `deploy/primecare-pg-backup.sh` → `scripts/uploadBackup.mjs` (s3) or ssh               | ⚠️ **PARTIAL** | Adapter chain, first success wins: S3 verifies the object by reading it back (size + sha256); ssh copies to the HA standby and compares size. **S3 writes are blocked from this host's egress** — `403` HTML from `awselb/2.0` for curl, the AWS SDK and the `neon` CLI alike, while the same credential writes `200` from the standby — so the copy lands on the standby and the daily email is labelled `offsite degraded`. Platform-side, not a credential: see DUE_DILIGENCE §9 item 11. |
+| **Mirror build drift**                     | failover serves the same build              | `deploy/primecare-build-drift.sh` + `.timer` (daily 08:00)                            | ✅ **Verified, and currently alerting** | Compares `/livez` build ids on primary and mirror, logs to `/root/primecare-build-drift.log`, emails on mismatch or unreachable. First run: primary `3a16807` vs mirror `91b5632` → alert sent. |
 | **PII Encryption**                         | AES-256-GCM field encryption                | `server/encryption.ts` + repositories                                                 | ✅ **Verified** | HKDF-SHA256 key derivation, `v1:` versioned envelope, pass-through when unconfigured, fail-fast enforced in production; columns widened (migration 0009) and envelope-capacity contract-tested. Key-ring rotation supported (`PII_ENCRYPTION_KEYS`, first key primary).                                                                      |
 | **Production Operations**                  | systemd units                               | `deploy/`                                                                             | ✅ **Verified** | `primecare.service`, daily encrypted backup timer, monthly restore-drill timer, uptime watchdog timer, and post-boot self-check service all present.                                                                                                                                                                                         |
+| **Encrypted Backup & Restore**             | daily dump → AES-256 → proven restore       | `primecare-pg-backup.timer`, `primecare-pg-restore-drill.timer`                        | ✅ **Verified 2026-12-10** | Archive `primecare-2026-12-09T173855Z.dump.gpg`: 13,021 B, sha256 `b95f74c2…54bbd`, 48,253 B decrypted, 133 TOC entries, 14 tables with data. Drill: 10 compared tables matched production row-for-row, 7 PII fields decrypted, 0 unreadable, scratch DB dropped. `/root/restore-drill-report.txt`; both emails `SENT http=200`. **The 2026-12-08 claim was false at the time**: the first run failed with `/usr/lib/postgresql/18/bin/pg_dump: No such file or directory` and no archive existed. Fixed by installing `postgresql18` (PGDG, `/usr/pgsql-18/bin`) and making both scripts resolve the client path. |
+| **Deploy Provenance**                      | push to `main` → release gate → VM          | `.github/workflows/deploy.yml`, `scripts/deploy.sh`                                   | ❌ **NOT VERIFIED** | The production working tree has no `.git`, so `deploy.sh` (`git fetch` / `git reset --hard`) cannot run there and `pnpm build` cannot stamp `dist/build-sha`. The serving build `3a16807` is 7 commits behind `main` (`91b5632`), and the Vercel mirror already runs `91b5632` — same database, newer code. Restore history before trusting the gate. |
 | **Release Gate**                           | typecheck, tests, README, audit, build      | `.github/workflows/deploy.yml`                                                        | ✅ **Verified** | The deploy workflow's `verify` job runs `pnpm check`, `pnpm test`, `pnpm docs:verify`, `pnpm audit --prod` and `pnpm build` before the `deploy` job may SSH to the VM; `pnpm audit --prod` reports no known vulnerabilities.                                                                                                                 |
 | **Startup Port Discipline**                | production binds `PORT` or refuses to start | `server/_core/listenPort.ts`                                                          | ✅ **Verified** | 5 unit tests cover the decision table: preferred port free → bind; taken in production → throw with remediation guidance; taken in development → scan forward. Startup failures exit non-zero.                                                                                                                                               |
 | **Dependency Versions**                    | `package.json`                              | manifest inspection                                                                   | ✅ **Verified** | TypeScript 7.0.2, Vite 8.4.2, Vitest 5.1.2, Drizzle 0.45.4, tRPC 11.36.8, React 19, Node 26 runtime; single package-manager pin (`packageManager: pnpm@10.4.1`) with no duplicate pnpm devDependency. The three `@trpc/*` packages are pinned **exactly**, not with `^`: `@trpc/react-query` peer-requires `@trpc/client` and `@trpc/server` at the identical version, so a floating specifier re-creates the skew Dependabot #24 shipped (client/server 11.32.2 against adapter 11.28.5). |

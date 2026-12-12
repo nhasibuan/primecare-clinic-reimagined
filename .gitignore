@@ -119,3 +119,10 @@ node_modules/
 
 # Vercel function bundle (built by scripts/buildVercelEntry.mjs)
 api/_bundle.js
+
+# Agent and tool state (not source): Manus prompt workspace, scrape logs,
+# Cloudflare wrangler's local build cache. `.freebuff/` in particular holds a
+# project id and used to make `git status` dirty, which blocks deploy.sh.
+.freebuff/
+.manus-logs/
+.wrangler/

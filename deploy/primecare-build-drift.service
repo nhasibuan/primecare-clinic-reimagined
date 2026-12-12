@@ -1,0 +1,13 @@
+[Unit]
+Description=PrimeCare build drift check (primary vs failover mirror)
+Documentation=file:/g/primecare-clinic-reimagined/deploy/primecare-build-drift.sh
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/bin/primecare-build-drift.sh
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=180
