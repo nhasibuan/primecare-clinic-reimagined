@@ -90,13 +90,35 @@ pnpm install --frozen-lockfile
 # CAPTCHA widget never renders, and every visitor sees "CAPTCHA tidak tersedia"
 # even though the server-side secret is configured. Load the app env file here
 # so `pnpm build` sees the same values the runtime does.
+#
+# Parsed literally rather than sourced: ADMIN_PASSWORD_HASH is a hash whose
+# value contains `$`, so `. "$ENV_FILE"` makes the shell try to expand `$3`
+# and abort under `set -u`. Reading KEY=VALUE pairs verbatim keeps every value
+# byte-identical to what the runtime sees.
 ENV_FILE="${APP_ENV_FILE:-/root/secrets/primecare.env}"
 if [ -r "$ENV_FILE" ]; then
   log "Loading build-time env from $ENV_FILE"
-  set -a
-  # shellcheck disable=SC1090
-  . "$ENV_FILE"
-  set +a
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      ''|'#'*) continue ;;
+      *=*) ;;
+      *) continue ;;
+    esac
+    key=${line%%=*}
+    value=${line#*=}
+    case "$key" in
+      ''|*[!A-Za-z0-9_]*) continue ;;
+    esac
+    # Values are written quoted in this file (KEY="value"). Strip one layer of
+    # matching quotes so the build receives the value itself, not the literal
+    # quote characters — otherwise a site key arrives as "0x4AAAA…" and
+    # Cloudflare rejects it.
+    case "$value" in
+      \"*\") value=${value#\"}; value=${value%\"} ;;
+      \'*\') value=${value#\'}; value=${value%\'} ;;
+    esac
+    export "$key=$value"
+  done < "$ENV_FILE"
 else
   log "WARNING: $ENV_FILE not readable; VITE_* values will be missing from the client build"
 fi
