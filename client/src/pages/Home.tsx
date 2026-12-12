@@ -277,7 +277,7 @@ export default function Home() {
           >
             {[
               ["Beranda", "#top"],
-              ["Alur layanan", "#care"],
+              ["Dokter Kami", "#care"],
               ["Layanan", "#services"],
               ["Persiapan kunjungan", "#visit"],
               ["Informasi", "#journal"],
@@ -316,7 +316,7 @@ export default function Home() {
             <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
               {[
                 ["Beranda", "#top"],
-                ["Alur layanan", "#care"],
+                ["Dokter Kami", "#care"],
                 ["Layanan", "#services"],
                 ["Persiapan kunjungan", "#visit"],
                 ["Informasi", "#journal"],
@@ -414,7 +414,7 @@ export default function Home() {
           `}</style>
 
         <div className="relative z-10 mx-auto -mt-9 max-w-[1328px] px-5 lg:-mt-11 lg:px-10">
-          <div className="grid overflow-hidden rounded-[30px] bg-[#039CB7] text-white shadow-[0_18px_45px_rgba(3,156,183,.24)] sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid overflow-hidden rounded-[30px] bg-[#F2F7F5] text-[#173047] shadow-none sm:grid-cols-2 lg:grid-cols-4">
             {[
               [
                 HeartHandshake,
@@ -436,15 +436,16 @@ export default function Home() {
                 "Konfirmasi jadwal",
                 "Ajukan permintaan kunjungan atau gunakan WhatsApp sebagai alternatif",
               ],
-            ].map(([Icon, title, detail], i) => {
+            ].map(([Icon, title, detail]) => {
               const CareIcon = Icon as typeof HeartHandshake;
               return (
                 <div
                   key={title as string}
-                  className={`flex gap-3 px-5 py-6 sm:px-7 ${i > 0 ? "lg:border-l lg:border-white/20" : ""}`}
+                  className="flex gap-3 px-5 py-6 sm:px-7 lg:border-l"
+                  style={{ borderLeftColor: "rgb(23 48 71 / 0.10)" }}
                 >
                   <CareIcon
-                    className="mt-0.5 shrink-0"
+                    className="mt-0.5 shrink-0 text-[#007F98]"
                     size={24}
                     strokeWidth={1.8}
                   />
@@ -452,7 +453,7 @@ export default function Home() {
                     <p className="text-sm font-extrabold leading-tight">
                       {title as string}
                     </p>
-                    <p className="mt-1 text-xs leading-5 text-white/78">
+                    <p className="mt-1 text-xs leading-5 text-[#496273]">
                       {detail as string}
                     </p>
                   </div>
@@ -461,6 +462,47 @@ export default function Home() {
             })}
           </div>
         </div>
+
+        <section id="services" className="bg-[#F2F7F5] py-24 lg:py-28">
+          <div className="mx-auto max-w-[1400px] px-5 lg:px-10">
+            <div className="mb-12 flex flex-wrap items-end justify-between gap-6">
+              <div>
+                <p className="eyebrow">Informasi layanan</p>
+                <h2 className="mt-4 max-w-xl font-display text-4xl font-semibold leading-[.98] tracking-[-.04em] text-[#173047] lg:text-5xl">
+                  Ruang untuk membahas kebutuhan kesehatan dengan lebih nyaman.
+                </h2>
+              </div>
+            </div>
+
+            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+              {activeCareCards.map(card => (
+                <article
+                  key={card.title}
+                  className="group overflow-hidden rounded-[24px] bg-white shadow-[0_10px_28px_rgba(23,48,71,.07)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_36px_rgba(23,48,71,.12)]"
+                >
+                  <div className="relative h-56 overflow-hidden sm:h-60 xl:h-56">
+                    <img
+                      src={card.image}
+                      alt=""
+                      className="h-full w-full object-contain object-center transition duration-500 group-hover:scale-[1.05]"
+                    />
+                    <div className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[.1em] text-[#007f98] backdrop-blur">
+                      {card.tag}
+                    </div>
+                  </div>
+                  <div className="p-6">
+                    <h3 className="font-display text-2xl font-semibold leading-tight tracking-[-.025em] text-[#173047]">
+                      {card.title}
+                    </h3>
+                    <p className="mt-3 text-sm leading-6 text-[#607684]">
+                      {card.text}
+                    </p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
 
         <section
           id="care"
@@ -510,47 +552,6 @@ export default function Home() {
                   {currentContent.text}
                 </p>
               </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="services" className="bg-[#fbfaf5] py-24 lg:py-28">
-          <div className="mx-auto max-w-[1400px] px-5 lg:px-10">
-            <div className="mb-12 flex flex-wrap items-end justify-between gap-6">
-              <div>
-                <p className="eyebrow">Informasi layanan</p>
-                <h2 className="mt-4 max-w-xl font-display text-4xl font-semibold leading-[.98] tracking-[-.04em] text-[#173047] lg:text-5xl">
-                  Ruang untuk membahas kebutuhan kesehatan dengan lebih nyaman.
-                </h2>
-              </div>
-            </div>
-
-            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-              {activeCareCards.map(card => (
-                <article
-                  key={card.title}
-                  className="group overflow-hidden rounded-[24px] bg-white shadow-[0_10px_28px_rgba(23,48,71,.07)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_36px_rgba(23,48,71,.12)]"
-                >
-                  <div className="relative h-56 overflow-hidden sm:h-60 xl:h-56">
-                    <img
-                      src={card.image}
-                      alt=""
-                      className="h-full w-full object-contain object-center transition duration-500 group-hover:scale-[1.05]"
-                    />
-                    <div className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[.1em] text-[#007f98] backdrop-blur">
-                      {card.tag}
-                    </div>
-                  </div>
-                  <div className="p-6">
-                    <h3 className="font-display text-2xl font-semibold leading-tight tracking-[-.025em] text-[#173047]">
-                      {card.title}
-                    </h3>
-                    <p className="mt-3 text-sm leading-6 text-[#607684]">
-                      {card.text}
-                    </p>
-                  </div>
-                </article>
-              ))}
             </div>
           </div>
         </section>
@@ -735,7 +736,7 @@ export default function Home() {
                 Beranda
               </a>
               <a href="#care" className="hover:text-white">
-                Alur layanan
+                Dokter Kami
               </a>
               <a href="#locations" className="hover:text-white">
                 Lokasi
