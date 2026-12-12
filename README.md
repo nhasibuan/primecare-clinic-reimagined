@@ -1000,6 +1000,7 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `8e81ad4` · 2026-12-12 · fix(captcha): stop latching "unavailable", recover without a reload
 - `6200093` · 2026-12-12 · chore(ops): decommission the vm-17 standby, single origin -\> Vercel mirror
 - `d7a7857` · 2026-12-12 · feat(ops): tested security headers, honest 404s, off-site backup — and drop the Manus debug harness
 - `a4861e0` · 2026-12-12 · feat(ui): "Dokter Kami" nav label, Layanan above the care section, trust bar dissolved into the page
@@ -1007,7 +1008,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `148a84c` · 2026-12-08 · chore(ha): rename the primary origin to primary.berkatinsani.id
 - `6f15209` · 2026-12-08 · fix(ha): the muse reverse-tunnel check belongs to the bastion, not to every primary
 - `970a2a1` · 2026-12-08 · feat(ha): primary on vm-33, standby on vm-17, ordered origins in the Worker
-- `3a16807` · 2026-12-08 · feat(ops): real Postgres backups, a proven restore drill, and a two-host HA plan
 <!-- recent-changes:end -->
 
 ## Contributing
