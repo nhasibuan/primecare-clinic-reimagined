@@ -1000,6 +1000,7 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `d7a7857` · 2026-12-12 · feat(ops): tested security headers, honest 404s, off-site backup — and drop the Manus debug harness
 - `a4861e0` · 2026-12-12 · feat(ui): "Dokter Kami" nav label, Layanan above the care section, trust bar dissolved into the page
 - `6e0cbad` · 2026-12-12 · chore(deps): tooling + data groups (supersedes #22, #24)
 - `148a84c` · 2026-12-08 · chore(ha): rename the primary origin to primary.berkatinsani.id
@@ -1007,7 +1008,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `970a2a1` · 2026-12-08 · feat(ha): primary on vm-33, standby on vm-17, ordered origins in the Worker
 - `3a16807` · 2026-12-08 · feat(ops): real Postgres backups, a proven restore drill, and a two-host HA plan
 - `0b47bcc` · 2026-12-08 · docs(dd): correct the backup claim — there is no live database backup
-- `90c519c` · 2026-12-06 · docs(dd): measure Neon compute uptime instead of guessing at it
 <!-- recent-changes:end -->
 
 ## Contributing
