@@ -254,19 +254,30 @@ function poliListLabel(statuses: PoliStatus[]): string {
 
 function weeklySummary(poli: PoliMeta): string {
   const days = CLINIC_SCHEDULE[poli.name] ?? {};
-  const entries = DAY_NAMES.filter(day => days[day]).map(
-    day => `${day} ${rangeLabel(days[day])}`
-  );
+  const openDays = DAY_NAMES.filter(day => days[day]);
   const closed = DAY_NAMES.filter(day => !days[day]);
-  const notes = [
-    ...new Set(
-      Object.values(days)
-        .map(schedule => schedule.note)
-        .filter((note): note is string => !!note)
-    ),
+  const timed = openDays.filter(day => days[day].start && days[day].end);
+  const byAppointment = openDays.filter(day => !days[day].start || !days[day].end);
+
+  const clauses: string[] = [];
+  if (timed.length > 0) {
+    const entries = timed.map(day => `${day} ${rangeLabel(days[day])}`);
+    clauses.push(`${entries.join("; ")} WITA`);
+  }
+
+  // Days with a note but no hours collapse into one clause instead of
+  // repeating "sesuai perjanjian" for every weekday.
+  if (byAppointment.length > 0) {
+    const note = days[byAppointment[0]].note ?? "Sesuai perjanjian";
+    const scope =
+      byAppointment.length === 7 ? "Setiap hari" : byAppointment.join(", ");
+    clauses.push(`${scope} ${note.toLowerCase()}`);
+  }
+
+  const head = `${poli.name} — ${poli.doctor}`;
+  const parts = [
+    clauses.length > 0 ? `${head}: ${clauses.join("; ")}.` : `${head}.`,
   ];
-  const parts = [`${poli.name} — ${poli.doctor}: ${entries.join("; ")} WITA.`];
-  if (notes.length > 0) parts.push(`${notes.join(", ")}.`);
   if (closed.length > 0) parts.push(`Tutup: ${closed.join(", ")}.`);
   return parts.join(" ");
 }

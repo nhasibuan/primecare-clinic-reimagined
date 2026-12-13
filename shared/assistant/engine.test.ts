@@ -142,6 +142,16 @@ describe("guardrail & intent", () => {
     expect(answer.answer).toContain("Poli Gigi (16.30–21.00)");
     expect(answer.answer).not.toContain("Poli Kandungan");
   });
+
+  it("poli tanpa jam tetap menyebut 'sesuai perjanjian' sekali, tanpa jam karangan", () => {
+    const answer = answerQuestion("bedah ringan buka hari apa?", MON_1700);
+    expect(answer.intent).toBe("poli_week");
+    expect(answer.answer).toContain("Poli Bedah Ringan");
+    expect(answer.answer).toContain("Setiap hari sesuai perjanjian");
+    // No invented clock times, and the note is not repeated per weekday.
+    expect(answer.answer).not.toMatch(/\d{2}[.:]\d{2}/);
+    expect(answer.answer.match(/sesuai perjanjian/gi)?.length).toBe(1);
+  });
 });
 
 describe("anti-halusinasi & pack", () => {
