@@ -71,10 +71,11 @@ const careCards: CareCard[] = [
     tag: "Poli Gigi",
   },
   {
-    title: "Poli Kandungan",
-    text: "dr. Syaiful Aspiannur Sp.OG. Minggu pukul 11.00–21.00 WITA dan Senin pukul 17.00–21.00 WITA, sesuai perjanjian.",
-    image: assets.motherChild,
-    tag: "Kandungan & USG",
+    title: "dr. Syaiful Aspiannur Sp.OG",
+    text: "Jadwal Praktek : Minggu pukul 11.00–21.00 WITA; Senin pukul 17.00–21.00 WITA, Selasa–Sabtu libur",
+    image: "https://i.imgur.com/tuwvP8w.jpeg",
+    imageClassName: "mx-auto max-h-full w-auto",
+    tag: "Poli\nKandungan",
   },
   {
     title: "dr. Uwais Sp.B",
