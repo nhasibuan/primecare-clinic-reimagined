@@ -54,10 +54,10 @@ const careCards = [
     tag: "Pelayanan umum",
   },
   {
-    title: "Poli Gigi",
-    text: "Drg. Ulia Idiantoro. Senin–Jumat dan Minggu pukul 16.30–21.00 WITA, sesuai perjanjian.",
-    image: assets.homecare,
-    tag: "Kesehatan gigi",
+    title: "Drg. Ulia Idiantoro",
+    text: "Jadwal Praktek : Senin–Jumat dan Minggu pukul 16.30–21.00 WITA, Sabtu libur",
+    image: "https://i.imgur.com/x8RNX1W.jpeg",
+    tag: "Poli Gigi",
   },
   {
     title: "Poli Kandungan",
