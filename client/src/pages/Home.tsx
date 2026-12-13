@@ -37,6 +37,7 @@ const serviceTabs = [
   "Laboratorium",
   "UGD",
   "Rawat Inap",
+  "Vaksinasi",
   "Apotek",
 ];
 
@@ -233,6 +234,14 @@ export default function Home() {
       ),
     },
     3: {
+      images: ["https://i.imgur.com/E0DCyRI.jpeg"],
+      text: (
+        <>
+          Lindungi diri dan lindungi keluarga
+        </>
+      ),
+    },
+    4: {
       images: ["https://i.imgur.com/sO0pWoB.png"],
       text: (
         <>
@@ -267,7 +276,8 @@ export default function Home() {
       0: "SUDAH CEK KESEHATAN ANDA ?",
       1: "BUTUH PERTOLONGAN MEDIS? UGD KAMI SIAGA 24 JAM!",
       2: "RAWAT INAP NYAMAN, PERAWATAN PENUH PERHATIAN",
-      3: "OBAT TEPAT, PENGGUNAAN LEBIH AMAN!",
+      3: "VAKSINASI UNTUK PERLINDUNGAN KELUARGA!",
+      4: "OBAT TEPAT, PENGGUNAAN LEBIH AMAN!",
     };
     const descriptions: Record<number, React.ReactNode> = {
       0: (
@@ -303,6 +313,16 @@ export default function Home() {
         </>
       ),
       3: (
+        <>
+          Klinik Berkat Insani menyediakan layanan vaksinasi bayi, anak, dan
+          dewasa, konsultasi jadwal imunisasi, edukasi keamanan vaksin, serta
+          pemantauan setelah vaksinasi.
+          <br />
+          <br />
+          Lindungi kesehatan keluarga dengan vaksinasi sejak dini!
+        </>
+      ),
+      4: (
         <>
           Apotek Klinik Berkat Insani melayani resep dokter, penyediaan obat,
           informasi dosis dan aturan pakai, serta edukasi penggunaan obat
