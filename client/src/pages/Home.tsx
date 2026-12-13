@@ -57,10 +57,11 @@ const careCards: CareCard[] = [
     tag: "Poli\nPenyakit\nDalam",
   },
   {
-    title: "Poli Umum",
-    text: "Dr. Suriani. Senin–Sabtu pukul 09.00–21.00 WITA; Minggu pukul 16.00–21.00 WITA.",
-    image: assets.facilityStay,
-    tag: "Pelayanan umum",
+    title: "Dr. Suriani",
+    text: "Jadwal Praktek : Senin–Sabtu pukul 09.00–21.00 WITA; Minggu pukul 15.00–21.00 WITA",
+    image: "https://i.imgur.com/tFIJWJE.jpeg",
+    imageClassName: "mx-auto max-h-full w-auto",
+    tag: "Poli Umum",
   },
   {
     title: "Drg. Ulia Idiantoro",

@@ -19,7 +19,7 @@ export const CLINIC_SCHEDULE: ClinicScheduleMap = {
     Kamis: { start: "09:00", end: "21:00" },
     Jumat: { start: "09:00", end: "21:00" },
     Sabtu: { start: "09:00", end: "21:00" },
-    Minggu: { start: "16:00", end: "21:00" },
+    Minggu: { start: "15:00", end: "21:00" },
   },
   "Poli Kandungan": {
     Senin: { start: "17:00", end: "21:00", note: "Sesuai perjanjian" },

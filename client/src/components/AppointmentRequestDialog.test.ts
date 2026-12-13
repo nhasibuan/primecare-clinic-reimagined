@@ -90,7 +90,7 @@ describe("clinic schedule validation", () => {
     expect(result.message).toContain("Jam tidak tersedia");
   });
 
-  it("accepts time within Poli Umum's Sunday hours (16:00-21:00)", () => {
+  it("accepts time within Poli Umum's Sunday hours (15:00-21:00)", () => {
     const result = getScheduleStatus(
       CLINIC_SCHEDULE,
       "Poli Umum",
@@ -114,7 +114,7 @@ describe("clinic schedule validation", () => {
     );
     expect(result.valid).toBe(false);
     expect(result.message).toContain("Jam tidak tersedia");
-    expect(result.message).toContain("16:00");
+    expect(result.message).toContain("15:00");
   });
 
   // ── Poli Kandungan ──────────────────────────────────────────────────────

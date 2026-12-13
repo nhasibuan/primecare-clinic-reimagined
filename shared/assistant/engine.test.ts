@@ -54,11 +54,11 @@ describe("golden set — status deterministik", () => {
     expect(names(SUN_1200)).toEqual(["Poli Kandungan"]);
   });
 
-  it("Minggu 12.00: Umum baru buka 16.00", () => {
+  it("Minggu 12.00: Umum baru buka 15.00", () => {
     const answer = answerQuestion("Umum buka?", SUN_1200);
     expect(answer.intent).toBe("poli_status");
     expect(answer.answer).toContain("Belum buka");
-    expect(answer.answer).toContain("16.00–21.00");
+    expect(answer.answer).toContain("15.00–21.00");
   });
 
   it("Minggu 16.15: Gigi belum buka (16.30)", () => {

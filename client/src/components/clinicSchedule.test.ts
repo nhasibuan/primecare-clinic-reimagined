@@ -31,7 +31,7 @@ const TEST_SCHEDULE: Record<
     Kamis: { start: "09:00", end: "21:00" },
     Jumat: { start: "09:00", end: "21:00" },
     Sabtu: { start: "09:00", end: "21:00" },
-    Minggu: { start: "16:00", end: "21:00" },
+    Minggu: { start: "15:00", end: "21:00" },
   },
   "Poli Kandungan": {
     Senin: { start: "17:00", end: "21:00", note: "Sesuai perjanjian" },
@@ -141,7 +141,7 @@ describe("clinic schedule validation", () => {
     expect(result.message).toContain("Jam tidak tersedia");
   });
 
-  it("accepts time within Poli Umum's Sunday hours (16:00-21:00)", () => {
+  it("accepts time within Poli Umum's Sunday hours (15:00-21:00)", () => {
     const result = getScheduleStatus(
       TEST_SCHEDULE,
       "Poli Umum",
@@ -165,7 +165,7 @@ describe("clinic schedule validation", () => {
     );
     expect(result.valid).toBe(false);
     expect(result.message).toContain("Jam tidak tersedia");
-    expect(result.message).toContain("16:00");
+    expect(result.message).toContain("15:00");
   });
 
   // ── Poli Kandungan ──────────────────────────────────────────────────────
