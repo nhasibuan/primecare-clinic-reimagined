@@ -40,7 +40,15 @@ const serviceTabs = [
   "Apotek",
 ];
 
-const careCards = [
+interface CareCard {
+  title: string;
+  text: string;
+  image: string;
+  tag: string;
+  imageClassName?: string;
+}
+
+const careCards: CareCard[] = [
   {
     title: "Poli Penyakit Dalam",
     text: "Dr. Vera Bahar, Sp.PD. Senin–Minggu pukul 09.00–21.00 WITA, sesuai perjanjian.",
@@ -57,6 +65,7 @@ const careCards = [
     title: "Drg. Ulia Idiantoro",
     text: "Jadwal Praktek : Senin–Jumat dan Minggu pukul 16.30–21.00 WITA, Sabtu libur",
     image: "https://i.imgur.com/x8RNX1W.jpeg",
+    imageClassName: "max-h-full w-auto",
     tag: "Poli Gigi",
   },
   {
@@ -164,7 +173,7 @@ export default function Home() {
   );
   const activeWhatsappUrl =
     persistedClinic?.profile?.whatsappUrl ?? whatsappUrl;
-  const activeCareCards = persistedClinic?.services.length
+  const activeCareCards: CareCard[] = persistedClinic?.services.length
     ? persistedClinic.services.map(service => ({
         title: service.name,
         text: service.summary,
@@ -490,7 +499,7 @@ export default function Home() {
                     <img
                       src={card.image}
                       alt=""
-                      className="h-full w-full object-contain object-center transition duration-500 group-hover:scale-[1.05]"
+                      className={`${card.imageClassName ?? "h-full w-full"} object-contain object-center transition duration-500 group-hover:scale-[1.05]`}
                     />
                     <div className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[.1em] text-[#007f98] backdrop-blur">
                       {card.tag}
