@@ -38,7 +38,7 @@ const serviceTabs = [
   "UGD",
   "Rawat Inap",
   "Vaksinasi",
-  "Apotek",
+  "Farmasi dan Apotek",
 ];
 
 interface CareCard {
@@ -237,7 +237,9 @@ export default function Home() {
       images: ["https://i.imgur.com/E0DCyRI.jpeg"],
       text: (
         <>
-          Lindungi diri dan lindungi keluarga
+          Klinik Berkat Insani menyediakan layanan vaksinasi bayi, anak, dan
+          dewasa, konsultasi jadwal imunisasi, edukasi keamanan vaksin, serta
+          pemantauan setelah vaksinasi.
         </>
       ),
     },
