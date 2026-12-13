@@ -37,8 +37,8 @@ describe("WITA clock", () => {
 });
 
 describe("golden set — status deterministik", () => {
-  it("Sabtu 10.00: hanya PD dan Umum yang buka (Bedah Ringan sesuai perjanjian)", () => {
-    expect(names(SAT_1000)).toEqual(["Poli Umum", "Poli Penyakit Dalam"]);
+  it("Sabtu 10.00: hanya Umum yang buka (PD & Bedah Ringan sesuai perjanjian)", () => {
+    expect(names(SAT_1000)).toEqual(["Poli Umum"]);
   });
 
   it("Sabtu: Poli Gigi tutup", () => {
@@ -50,11 +50,8 @@ describe("golden set — status deterministik", () => {
     expect(statusFor(gigi, SAT_1000).isOpen).toBe(false);
   });
 
-  it("Minggu 12.00: PD, Kandungan, Bedah buka; Umum belum", () => {
-    expect(names(SUN_1200)).toEqual([
-      "Poli Penyakit Dalam",
-      "Poli Kandungan",
-    ]);
+  it("Minggu 12.00: Kandungan buka; PD, Umum, Bedah Ringan sesuai perjanjian", () => {
+    expect(names(SUN_1200)).toEqual(["Poli Kandungan"]);
   });
 
   it("Minggu 12.00: Umum baru buka 16.00", () => {
@@ -149,6 +146,15 @@ describe("guardrail & intent", () => {
     expect(answer.answer).toContain("Poli Bedah Ringan");
     expect(answer.answer).toContain("Setiap hari sesuai perjanjian");
     // No invented clock times, and the note is not repeated per weekday.
+    expect(answer.answer).not.toMatch(/\d{2}[.:]\d{2}/);
+    expect(answer.answer.match(/sesuai perjanjian/gi)?.length).toBe(1);
+  });
+
+  it("Poli Penyakit Dalam juga tanpa jam: hanya 'sesuai perjanjian'", () => {
+    const answer = answerQuestion("penyakit dalam buka hari apa?", MON_1700);
+    expect(answer.intent).toBe("poli_week");
+    expect(answer.answer).toContain("Poli Penyakit Dalam");
+    expect(answer.answer).toContain("Setiap hari sesuai perjanjian");
     expect(answer.answer).not.toMatch(/\d{2}[.:]\d{2}/);
     expect(answer.answer.match(/sesuai perjanjian/gi)?.length).toBe(1);
   });

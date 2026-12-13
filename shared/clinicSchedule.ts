@@ -33,14 +33,15 @@ export const CLINIC_SCHEDULE: ClinicScheduleMap = {
     Jumat: { start: "16:30", end: "21:00", note: "Sesuai perjanjian" },
     Minggu: { start: "16:30", end: "21:00", note: "Sesuai perjanjian" },
   },
+  // By appointment only — no fixed hours, staff confirm availability.
   "Poli Penyakit Dalam": {
-    Senin: { start: "09:00", end: "21:00", note: "Sesuai perjanjian" },
-    Selasa: { start: "09:00", end: "21:00", note: "Sesuai perjanjian" },
-    Rabu: { start: "09:00", end: "21:00", note: "Sesuai perjanjian" },
-    Kamis: { start: "09:00", end: "21:00", note: "Sesuai perjanjian" },
-    Jumat: { start: "09:00", end: "21:00", note: "Sesuai perjanjian" },
-    Sabtu: { start: "09:00", end: "21:00", note: "Sesuai perjanjian" },
-    Minggu: { start: "09:00", end: "21:00", note: "Sesuai perjanjian" },
+    Senin: { note: "Sesuai perjanjian" },
+    Selasa: { note: "Sesuai perjanjian" },
+    Rabu: { note: "Sesuai perjanjian" },
+    Kamis: { note: "Sesuai perjanjian" },
+    Jumat: { note: "Sesuai perjanjian" },
+    Sabtu: { note: "Sesuai perjanjian" },
+    Minggu: { note: "Sesuai perjanjian" },
   },
   // By appointment only — no fixed hours, staff confirm availability.
   "Poli Bedah Ringan": {
