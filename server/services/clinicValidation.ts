@@ -1,4 +1,5 @@
 import { CLINIC_SCHEDULE, INDONESIAN_DAYS } from "../../shared/clinicSchedule";
+import type { ClinicScheduleDay } from "../../shared/clinicSchedule";
 import { to24Hour, parseTimeToMinutes } from "../clinicSchedule";
 import { err, ok, type Result } from "../../shared/result";
 
@@ -10,11 +11,11 @@ export type TimeValidationError = {
   /** Indonesian day name the appointment fell on, when determinable. */
   dayName?: string;
   /** Operating hours for the day, when the day itself is open. */
-  open?: { start: string; end: string; note?: string };
+  open?: ClinicScheduleDay;
 };
 
 export type TimeValidationResult = Result<
-  { dayName: string; open: { start: string; end: string; note?: string } },
+  { dayName: string; open: ClinicScheduleDay },
   TimeValidationError
 >;
 
@@ -60,6 +61,13 @@ export function validateAppointmentTime(
 
   const hour24 = to24Hour(hour12, period);
   const selectedMinutes = parseTimeToMinutes(hour24, minute);
+
+  // By-appointment days carry a note but no fixed hours: accept the request
+  // and let staff confirm availability.
+  if (!daySchedule.start || !daySchedule.end) {
+    return ok({ dayName, open: daySchedule });
+  }
+
   const openMinutes = parseTimeToMinutes(
     daySchedule.start.split(":")[0],
     daySchedule.start.split(":")[1] || "00"

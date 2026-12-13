@@ -343,10 +343,27 @@ describe("clinic schedule validation", () => {
     expect(result.dayName).toBe("Senin");
   });
 
-  it("rejects time before Poli Bedah Ringan's Sunday opening (08:00)", () => {
+  it("accepts early times when a day has no fixed hours (by appointment)", () => {
+    const byAppointment = {
+      "Poli Uji": { Minggu: { note: "Sesuai perjanjian" } },
+    };
+    const result = getScheduleStatus(
+      byAppointment,
+      "Poli Uji",
+      "2026-09-13",
+      "08",
+      "00",
+      "AM"
+    );
+    expect(result.valid).toBe(true);
+    expect(result.open?.start).toBeUndefined();
+    expect(result.open?.note).toBe("Sesuai perjanjian");
+  });
+
+  it("still rejects times outside a day that has fixed hours", () => {
     const result = getScheduleStatus(
       TEST_SCHEDULE,
-      "Poli Bedah Ringan",
+      "Poli Gigi",
       "2026-09-13",
       "08",
       "00",
@@ -354,7 +371,7 @@ describe("clinic schedule validation", () => {
     );
     expect(result.valid).toBe(false);
     expect(result.message).toContain("Jam tidak tersedia");
-    expect(result.message).toContain("09:00");
+    expect(result.message).toContain("16:30");
   });
 
   it("shows schedule note for Poli Bedah Ringan", () => {

@@ -4,9 +4,11 @@
  * and client/src/components/clinicSchedule.ts (form UI).
  */
 
+export type ClinicScheduleDay = { start?: string; end?: string; note?: string };
+
 export type ClinicScheduleMap = Record<
   string,
-  Record<string, { start: string; end: string; note?: string }>
+  Record<string, ClinicScheduleDay>
 >;
 
 export const CLINIC_SCHEDULE: ClinicScheduleMap = {
@@ -40,14 +42,15 @@ export const CLINIC_SCHEDULE: ClinicScheduleMap = {
     Sabtu: { start: "09:00", end: "21:00", note: "Sesuai perjanjian" },
     Minggu: { start: "09:00", end: "21:00", note: "Sesuai perjanjian" },
   },
+  // By appointment only — no fixed hours, staff confirm availability.
   "Poli Bedah Ringan": {
-    Senin: { start: "09:00", end: "21:00", note: "Sesuai perjanjian" },
-    Selasa: { start: "09:00", end: "21:00", note: "Sesuai perjanjian" },
-    Rabu: { start: "09:00", end: "21:00", note: "Sesuai perjanjian" },
-    Kamis: { start: "09:00", end: "21:00", note: "Sesuai perjanjian" },
-    Jumat: { start: "09:00", end: "21:00", note: "Sesuai perjanjian" },
-    Sabtu: { start: "09:00", end: "21:00", note: "Sesuai perjanjian" },
-    Minggu: { start: "09:00", end: "21:00", note: "Sesuai perjanjian" },
+    Senin: { note: "Sesuai perjanjian" },
+    Selasa: { note: "Sesuai perjanjian" },
+    Rabu: { note: "Sesuai perjanjian" },
+    Kamis: { note: "Sesuai perjanjian" },
+    Jumat: { note: "Sesuai perjanjian" },
+    Sabtu: { note: "Sesuai perjanjian" },
+    Minggu: { note: "Sesuai perjanjian" },
   },
 };
 
@@ -89,10 +92,7 @@ export function parseTimeToMinutes(hour24: string, minute: string): number {
 export function getScheduleStatus(
   scheduleOrService:
     | string
-    | Record<
-        string,
-        Record<string, { start: string; end: string; note?: string }>
-      >,
+    | Record<string, Record<string, ClinicScheduleDay>>,
   dateStrOrService: string,
   hour12OrDateStr: string,
   minuteOrHour12: string,
@@ -100,14 +100,12 @@ export function getScheduleStatus(
   periodArg?: "AM" | "PM"
 ): {
   valid: boolean;
-  open?: { start: string; end: string; note?: string };
+  open?: ClinicScheduleDay;
   dayName?: string;
   message?: string;
 } {
-  let scheduleMap: Record<
-    string,
-    Record<string, { start: string; end: string; note?: string }>
-  > = CLINIC_SCHEDULE;
+  let scheduleMap: Record<string, Record<string, ClinicScheduleDay>> =
+    CLINIC_SCHEDULE;
   let service = "";
   let dateStr = "";
   let hour12 = "";
@@ -154,6 +152,12 @@ export function getScheduleStatus(
       dayName,
       message: `${dayName} tidak ada janji temu untuk ${service}.`,
     };
+  }
+
+  if (!daySchedule.start || !daySchedule.end) {
+    // No fixed hours (by appointment only): any requested time is acceptable,
+    // staff confirm availability afterwards.
+    return { valid: true, open: daySchedule, dayName };
   }
 
   const hour24 = to24Hour(hour12, period);

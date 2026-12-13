@@ -12,6 +12,7 @@
  */
 
 import { CLINIC_SCHEDULE, INDONESIAN_DAYS } from "../../shared/clinicSchedule";
+import type { ClinicScheduleDay } from "../../shared/clinicSchedule";
 import {
   getPublishedScheduleRows,
   getServiceIdByName,
@@ -50,14 +51,8 @@ function toMinutes(time: string): number {
  */
 export function buildScheduleMap(
   rows: readonly ScheduleRow[]
-): Record<
-  string,
-  Record<string, { start: string; end: string; note?: string }>
-> {
-  const map: Record<
-    string,
-    Record<string, { start: string; end: string; note?: string }>
-  > = {};
+): Record<string, Record<string, ClinicScheduleDay>> {
+  const map: Record<string, Record<string, ClinicScheduleDay>> = {};
 
   for (const row of rows) {
     const service = row.service?.trim();

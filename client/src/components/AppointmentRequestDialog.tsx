@@ -589,11 +589,13 @@ export default function AppointmentRequestDialog({
               />
               {timeValidation?.open && (
                 <span className="text-xs text-[#607684]">
-                  (Buka {timeValidation.open.start}–{timeValidation.open.end}
-                  {timeValidation.open.note
-                    ? ` — ${timeValidation.open.note}`
-                    : ""}
-                  )
+                  {timeValidation.open.start && timeValidation.open.end
+                    ? `(Buka ${timeValidation.open.start}–${timeValidation.open.end}${
+                        timeValidation.open.note
+                          ? ` — ${timeValidation.open.note}`
+                          : ""
+                      })`
+                    : `(${timeValidation.open.note ?? "Sesuai perjanjian"})`}
                 </span>
               )}
             </div>

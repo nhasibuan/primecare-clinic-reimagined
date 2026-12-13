@@ -37,12 +37,8 @@ describe("WITA clock", () => {
 });
 
 describe("golden set — status deterministik", () => {
-  it("Sabtu 10.00: hanya PD, Umum, Bedah yang buka", () => {
-    expect(names(SAT_1000)).toEqual([
-      "Poli Umum",
-      "Poli Penyakit Dalam",
-      "Poli Bedah Ringan",
-    ]);
+  it("Sabtu 10.00: hanya PD dan Umum yang buka (Bedah Ringan sesuai perjanjian)", () => {
+    expect(names(SAT_1000)).toEqual(["Poli Umum", "Poli Penyakit Dalam"]);
   });
 
   it("Sabtu: Poli Gigi tutup", () => {
@@ -58,7 +54,6 @@ describe("golden set — status deterministik", () => {
     expect(names(SUN_1200)).toEqual([
       "Poli Penyakit Dalam",
       "Poli Kandungan",
-      "Poli Bedah Ringan",
     ]);
   });
 
@@ -137,7 +132,7 @@ describe("guardrail & intent", () => {
   it("jadwal berikutnya mempertimbangkan hari ini sebelum jam tutup", () => {
     const answer = answerQuestion("Gigi buka hari Sabtu?", at("2026-11-29", "16:11"));
     expect(answer.answer).toContain("tutup hari Sabtu");
-    expect(answer.answer).toContain("Minggu 16.30–21.00");
+    expect(answer.answer).toContain("Minggu pukul 16.30–21.00 WITA");
   });
 
   it("daftar buka per hari kerja", () => {

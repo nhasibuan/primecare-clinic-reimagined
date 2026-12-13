@@ -59,7 +59,7 @@ export default function AssistantDialog({
     },
   });
 
-  // Seed the greeting once the snapshot (open poli today) arrives.
+  // Server returns a snapshot of open poli; fix the label when hours are absent
   useEffect(() => {
     if (!open || !snapshot.data || messages.length > 0) return;
     const { dayName, time, open: openNow } = snapshot.data;
@@ -67,9 +67,10 @@ export default function AssistantDialog({
     const list =
       openNow.length > 0
         ? `Yang buka: ${openNow
-            .map(
-              item =>
-                `${item.poli} (${item.start?.replace(":", ".")}–${item.end?.replace(":", ".")})`
+            .map(item =>
+              item.start && item.end
+                ? `${item.poli} (${item.start.replace(":", ".")}–${item.end.replace(":", ".")})`
+                : `${item.poli} (sesuai perjanjian)`
             )
             .join(", ")}.`
         : "Saat ini tidak ada poli yang buka.";

@@ -7,6 +7,7 @@
  */
 
 import { CLINIC_SCHEDULE, INDONESIAN_DAYS } from "../clinicSchedule";
+import type { ClinicScheduleDay } from "../clinicSchedule";
 
 export const WITA_TIME_ZONE = "Asia/Makassar";
 export const WHATSAPP_URL = "https://wa.me/6285215862526";
@@ -148,7 +149,7 @@ export function humanDate(iso: string): string {
   return `${DAY_NAMES[date.getUTCDay()]}, ${date.getUTCDate()} ${MONTH_NAMES[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
 }
 
-export type DaySchedule = { start: string; end: string; note?: string };
+export type DaySchedule = ClinicScheduleDay;
 
 export function scheduleFor(poliName: string, dayName: string): DaySchedule | null {
   return CLINIC_SCHEDULE[poliName]?.[dayName] ?? null;
@@ -163,7 +164,7 @@ export type PoliStatus = {
   isOpen: boolean;
   start?: string;
   end?: string;
-  next?: { dayName: string; dateIso: string; start: string; end: string };
+  next?: { dayName: string; dateIso: string; start?: string; end?: string };
 };
 
 /** Status of one poli at a given instant (today) or on a future day. */
@@ -174,9 +175,12 @@ export function statusFor(poli: PoliMeta, now: Date, offsetDays = 0): PoliStatus
   const dayName = DAY_NAMES[dow];
   const schedule = scheduleFor(poli.name, dayName);
 
+  // Without fixed hours (by appointment only) the poli is never "open now":
+  // availability has to be confirmed by staff.
   const isOpen =
     offsetDays === 0 &&
-    !!schedule &&
+    !!schedule?.start &&
+    !!schedule?.end &&
     clock.minutes >= toMinutes(schedule.start) &&
     clock.minutes < toMinutes(schedule.end);
 
@@ -199,7 +203,7 @@ export function nextOpening(
   now: Date,
   offsetDays = 0,
   includeToday = false
-): { dayName: string; dateIso: string; start: string; end: string } | undefined {
+): { dayName: string; dateIso: string; start?: string; end?: string } | undefined {
   const clock = witaClock(now);
   const firstStep = includeToday ? 0 : offsetDays + 1;
   for (let step = firstStep; step <= offsetDays + 8; step += 1) {
@@ -208,8 +212,14 @@ export function nextOpening(
     const schedule = scheduleFor(poli.name, dayName);
     if (!schedule) continue;
     // Today only counts while the poli has not closed yet.
-    if (step === 0 && clock.minutes >= toMinutes(schedule.end)) continue;
-    return { dayName, dateIso: iso, start: schedule.start, end: schedule.end };
+    if (step === 0 && schedule.end && clock.minutes >= toMinutes(schedule.end))
+      continue;
+    return {
+      dayName,
+      dateIso: iso,
+      start: schedule.start,
+      end: schedule.end,
+    };
   }
   return undefined;
 }
@@ -221,12 +231,24 @@ export function openPoli(now: Date, offsetDays = 0): PoliStatus[] {
 }
 
 function rangeLabel(schedule: DaySchedule): string {
+  if (!schedule.start || !schedule.end) {
+    return schedule.note ? schedule.note.toLowerCase() : "sesuai perjanjian";
+  }
   return `${schedule.start.replace(":", ".")}–${schedule.end.replace(":", ".")}`;
+}
+
+/** "pukul 09.00–21.00 WITA" when hours exist, else "sesuai perjanjian". */
+function openPhrase(schedule: DaySchedule): string {
+  if (!schedule.start || !schedule.end) return rangeLabel(schedule);
+  return `pukul ${rangeLabel(schedule)} WITA`;
 }
 
 function poliListLabel(statuses: PoliStatus[]): string {
   return statuses
-    .map(status => `${status.poli} (${rangeLabel({ start: status.start!, end: status.end! })})`)
+    .map(
+      status =>
+        `${status.poli} (${rangeLabel({ start: status.start, end: status.end })})`
+    )
     .join(", ");
 }
 
@@ -333,7 +355,7 @@ export function answerQuestion(question: string, now: Date): AssistantAnswer {
       if (schedule) {
         return {
           intent: "poli_status",
-          answer: `${poli.name} buka hari ${dayName} pukul ${rangeLabel(schedule)} WITA.`,
+          answer: `${poli.name} buka hari ${dayName} ${openPhrase(schedule)}.`,
         };
       }
       const next = nextOpening(poli, now, 0, true);
@@ -341,7 +363,9 @@ export function answerQuestion(question: string, now: Date): AssistantAnswer {
         intent: "poli_status",
         answer:
           `${poli.name} tutup hari ${dayName}.` +
-          (next ? ` Jadwal berikutnya: ${next.dayName} ${rangeLabel(next)} WITA.` : ""),
+          (next
+            ? ` Jadwal berikutnya: ${next.dayName} ${openPhrase(next)}.`
+            : ""),
       };
     }
 
@@ -351,7 +375,7 @@ export function answerQuestion(question: string, now: Date): AssistantAnswer {
       if (status.hasSchedule) {
         return {
           intent: "poli_status",
-          answer: `${label} (${status.dayName}) ${poli.name} buka pukul ${rangeLabel({ start: status.start!, end: status.end! })} WITA.`,
+          answer: `${label} (${status.dayName}) ${poli.name} buka ${openPhrase({ start: status.start, end: status.end })}.`,
         };
       }
       return {
@@ -372,7 +396,7 @@ export function answerQuestion(question: string, now: Date): AssistantAnswer {
       if (status.hasSchedule) {
         return {
           intent: "poli_status",
-          answer: `Belum buka. ${poli.name} hari ${status.dayName} buka pukul ${rangeLabel({ start: status.start!, end: status.end! })} WITA.`,
+          answer: `Belum buka. ${poli.name} hari ${status.dayName} buka ${openPhrase({ start: status.start, end: status.end })}.`,
         };
       }
       return {
@@ -380,7 +404,7 @@ export function answerQuestion(question: string, now: Date): AssistantAnswer {
         answer:
           `${poli.name} tutup hari ${status.dayName}.` +
           (status.next
-            ? ` Jadwal berikutnya: ${status.next.dayName} ${rangeLabel(status.next)} WITA.`
+            ? ` Jadwal berikutnya: ${status.next.dayName} ${openPhrase(status.next)}.`
             : ""),
       };
     }
@@ -401,7 +425,7 @@ export function answerQuestion(question: string, now: Date): AssistantAnswer {
       intent: "weekday_list",
       answer: `Hari ${dayName} yang buka: ${open
         .map(item => `${item.poli} (${rangeLabel(item.schedule)})`)
-        .join(", ")} WITA.`,
+        .join(", ")}.`,
     };
   }
 
@@ -438,8 +462,8 @@ export function validateAgainstPack(text: string): boolean {
   const allowed = new Set<string>();
   for (const days of Object.values(CLINIC_SCHEDULE)) {
     for (const schedule of Object.values(days)) {
-      allowed.add(schedule.start.replace(":", "."));
-      allowed.add(schedule.end.replace(":", "."));
+      if (schedule.start) allowed.add(schedule.start.replace(":", "."));
+      if (schedule.end) allowed.add(schedule.end.replace(":", "."));
     }
   }
   const times = text.match(/\b([01]?\d|2[0-3])[.:]([0-5]\d)\b/g) ?? [];
