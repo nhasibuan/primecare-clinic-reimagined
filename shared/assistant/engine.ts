@@ -35,7 +35,7 @@ export const POLI: PoliMeta[] = [
   {
     name: "Poli Gigi",
     short: "Gigi",
-    doctor: "Drg. Ulia Idiantoro",
+    doctor: "drg. Ulia Idiantoro",
     aliases: /\b(gigi|dental|drg)\b/i,
   },
   {
