@@ -50,10 +50,11 @@ interface CareCard {
 
 const careCards: CareCard[] = [
   {
-    title: "Poli Penyakit Dalam",
-    text: "Dr. Vera Bahar, Sp.PD. Senin–Minggu pukul 09.00–21.00 WITA, sesuai perjanjian.",
-    image: assets.dentalStudio,
-    tag: "Penyakit Dalam",
+    title: "Dr. Vera Bahar, Sp.PD",
+    text: "Jadwal Praktek : Senin–Minggu sesuai perjanjian",
+    image: "https://i.imgur.com/SZIETbx.jpeg",
+    imageClassName: "mx-auto max-h-full w-auto",
+    tag: "Poli\nPenyakit\nDalam",
   },
   {
     title: "Poli Umum",
@@ -502,7 +503,7 @@ export default function Home() {
                       alt=""
                       className={`${card.imageClassName ?? "h-full w-full"} object-contain object-center transition duration-500 group-hover:scale-[1.05]`}
                     />
-                    <div className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[.1em] text-[#007f98] backdrop-blur">
+                    <div className="absolute left-4 top-4 whitespace-pre-line rounded-2xl bg-white/90 px-3 py-1.5 text-[10px] font-extrabold uppercase leading-[1.35] tracking-[.1em] text-[#007f98] backdrop-blur">
                       {card.tag}
                     </div>
                   </div>
