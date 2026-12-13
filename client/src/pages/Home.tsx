@@ -50,14 +50,14 @@ interface CareCard {
 
 const careCards: CareCard[] = [
   {
-    title: "Dr. Vera Bahar, Sp.PD",
+    title: "dr. Vera Bahar, Sp.PD",
     text: "Jadwal Praktek : Senin–Minggu sesuai perjanjian",
     image: "https://i.imgur.com/SZIETbx.jpeg",
     imageClassName: "mx-auto max-h-full w-auto",
     tag: "Poli\nPenyakit\nDalam",
   },
   {
-    title: "Dr. Suriani",
+    title: "dr. Suriani",
     text: "Jadwal Praktek : Senin–Sabtu pukul 09.00–21.00 WITA; Minggu pukul 15.00–21.00 WITA",
     image: "https://i.imgur.com/tFIJWJE.jpeg",
     imageClassName: "mx-auto max-h-full w-auto",
@@ -72,12 +72,12 @@ const careCards: CareCard[] = [
   },
   {
     title: "Poli Kandungan",
-    text: "Dr. Syaiful Aspiannur Sp.OG. Minggu pukul 11.00–21.00 WITA dan Senin pukul 17.00–21.00 WITA, sesuai perjanjian.",
+    text: "dr. Syaiful Aspiannur Sp.OG. Minggu pukul 11.00–21.00 WITA dan Senin pukul 17.00–21.00 WITA, sesuai perjanjian.",
     image: assets.motherChild,
     tag: "Kandungan & USG",
   },
   {
-    title: "Dr. Uwais Sp.B",
+    title: "dr. Uwais Sp.B",
     text: "Jadwal Praktek : Senin–Minggu sesuai perjanjian",
     image: "https://i.imgur.com/q6NJfNs.jpeg",
     imageClassName: "mx-auto max-h-full w-auto",

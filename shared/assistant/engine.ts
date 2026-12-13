@@ -23,13 +23,13 @@ export const POLI: PoliMeta[] = [
   {
     name: "Poli Umum",
     short: "Umum",
-    doctor: "Dr. Suriani",
+    doctor: "dr. Suriani",
     aliases: /\b(umum|poli umum)\b/i,
   },
   {
     name: "Poli Penyakit Dalam",
     short: "Penyakit Dalam",
-    doctor: "Dr. Vera Bahar, Sp.PD",
+    doctor: "dr. Vera Bahar, Sp.PD",
     aliases: /\b(penyakit dalam|interna|pd)\b/i,
   },
   {
@@ -41,13 +41,13 @@ export const POLI: PoliMeta[] = [
   {
     name: "Poli Kandungan",
     short: "Kandungan",
-    doctor: "Dr. Syaiful Aspiannur Sp.OG",
+    doctor: "dr. Syaiful Aspiannur Sp.OG",
     aliases: /\b(kandungan|obgyn|usg|kehamilan|hamil)\b/i,
   },
   {
     name: "Poli Bedah Ringan",
     short: "Bedah Ringan",
-    doctor: "Dr. Uwais Sp.B",
+    doctor: "dr. Uwais Sp.B",
     aliases: /\b(bedah ringan|bedah|operasi)\b/i,
   },
 ];
