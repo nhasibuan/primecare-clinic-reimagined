@@ -236,8 +236,9 @@ export default function Home() {
       images: ["https://i.imgur.com/sO0pWoB.png"],
       text: (
         <>
-          Apotek — layanan obat dan konsultasi farmasi dengan staf apoteker yang
-          berpengalaman.
+          Apotek Klinik Berkat Insani melayani penyediaan obat dan konsultasi
+          farmasi dengan staf apoteker yang berpengalaman. Gunakan obat sesuai
+          petunjuk tenaga kesehatan.
         </>
       ),
     },
@@ -266,6 +267,7 @@ export default function Home() {
       0: "SUDAH CEK KESEHATAN ANDA ?",
       1: "BUTUH PERTOLONGAN MEDIS? UGD KAMI SIAGA 24 JAM!",
       2: "RAWAT INAP NYAMAN, PERAWATAN PENUH PERHATIAN",
+      3: "OBAT TEPAT, PENGGUNAAN LEBIH AMAN!",
     };
     const descriptions: Record<number, React.ReactNode> = {
       0: (
@@ -298,6 +300,16 @@ export default function Home() {
           <br />
           Kami mendampingi setiap proses pemulihan dengan kepedulian dan
           mengutamakan keselamatan pasien.
+        </>
+      ),
+      3: (
+        <>
+          Apotek Klinik Berkat Insani melayani resep dokter, penyediaan obat,
+          informasi dosis dan aturan pakai, serta edukasi penggunaan obat
+          bersama tenaga kefarmasian.
+          <br />
+          <br />
+          Klinik Berkat Insani, Sahabat Kesehatan Keluarga Anda!
         </>
       ),
     };
