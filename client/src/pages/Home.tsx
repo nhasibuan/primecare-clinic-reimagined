@@ -38,6 +38,7 @@ const serviceTabs = [
   "UGD",
   "Rawat Inap",
   "Vaksinasi",
+  "Keluarga Berencana",
   "Farmasi dan Apotek",
 ];
 
@@ -244,6 +245,15 @@ export default function Home() {
       ),
     },
     4: {
+      images: ["https://i.imgur.com/iS2WseL.jpeg"],
+      text: (
+        <>
+          Dapatkan pendampingan untuk memilih metode KB sesuai kebutuhan dan
+          kondisi kesehatan Anda, seperti Spiral, Suntik, Implan.
+        </>
+      ),
+    },
+    5: {
       images: ["https://i.imgur.com/sO0pWoB.png"],
       text: (
         <>
@@ -279,7 +289,8 @@ export default function Home() {
       1: "BUTUH PERTOLONGAN MEDIS? UGD KAMI SIAGA 24 JAM!",
       2: "RAWAT INAP NYAMAN, PERAWATAN PENUH PERHATIAN",
       3: "VAKSINASI UNTUK PERLINDUNGAN KELUARGA!",
-      4: "OBAT TEPAT, PENGGUNAAN LEBIH AMAN!",
+      4: "KELUARGA BERENCANA, HIDUP LEBIH SEJAHTERA!",
+      5: "OBAT TEPAT, PENGGUNAAN LEBIH AMAN!",
     };
     const descriptions: Record<number, React.ReactNode> = {
       0: (
@@ -325,6 +336,15 @@ export default function Home() {
         </>
       ),
       4: (
+        <>
+          Klinik Berkat Insani menyediakan layanan KB berupa konsultasi
+          kontrasepsi, KB suntik, IUD, implan, pil KB, dan kondom.
+          <br />
+          <br />
+          Rencanakan keluarga sehat, wujudkan masa depan bahagia!
+        </>
+      ),
+      5: (
         <>
           Apotek Klinik Berkat Insani melayani resep dokter, penyediaan obat,
           informasi dosis dan aturan pakai, serta edukasi penggunaan obat
