@@ -35,7 +35,7 @@ const whatsappUrl = "https://wa.me/6285215862526";
 
 const serviceTabs = [
   "Laboratorium",
-  "IGD",
+  "UGD",
   "Rawat Inap",
   "Apotek",
 ];
@@ -472,7 +472,7 @@ export default function Home() {
               [
                 ShieldCheck,
                 "Layanan Kesehatan",
-                "Pilihan layanan untuk Laboratorium, IGD, Rawat Inap, dan Apotek",
+                "Pilihan layanan untuk Laboratorium, UGD, Rawat Inap, dan Apotek",
               ],
               [
                 Clock3,
