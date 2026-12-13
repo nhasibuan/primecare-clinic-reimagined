@@ -290,8 +290,8 @@ export default function Home() {
           >
             {[
               ["Beranda", "#top"],
-              ["Dokter Kami", "#care"],
-              ["Layanan", "#services"],
+              ["Dokter Kami", "#services"],
+              ["Layanan", "#care"],
               ["Persiapan kunjungan", "#visit"],
               ["Informasi", "#journal"],
               ["Lokasi", "#locations"],
@@ -329,8 +329,8 @@ export default function Home() {
             <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
               {[
                 ["Beranda", "#top"],
-                ["Dokter Kami", "#care"],
-                ["Layanan", "#services"],
+                ["Dokter Kami", "#services"],
+                ["Layanan", "#care"],
                 ["Persiapan kunjungan", "#visit"],
                 ["Informasi", "#journal"],
                 ["Lokasi", "#locations"],
