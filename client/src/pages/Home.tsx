@@ -204,9 +204,10 @@ export default function Home() {
       ],
       text: (
         <>
-          Klinik Berkat Insani menyediakan laboratorium hematologi, urine, kimia
-          klinik imunoserologi, dan swab antigen. Layanan Laboratorium melayani
-          permintaan pemeriksaan dari internal maupun rujukan dari luar klinik.
+          Klinik Berkat Insani menyediakan laboratorium pemeriksaan darah
+          lengkap, gula darah, kolesterol, asam urat, urine, narkoba, SGPT/SGOT,
+          dan lain sebagainya. Layanan Laboratorium melayani permintaan
+          pemeriksaan dari internal maupun rujukan dari luar klinik.
         </>
       ),
     },
@@ -262,8 +263,21 @@ export default function Home() {
 
   const explore = (title: string, index: number) => {
     setActiveTab(index);
-    toast("Informasi layanan", {
-      description: `Halaman detail ${title} dapat dihubungkan setelah informasi layanan klinik dikonfirmasi.`,
+    const headline = index === 0 ? "SUDAH CEK KESEHATAN ANDA ?" : "Informasi layanan";
+    toast(headline, {
+      description:
+        index === 0 ? (
+          <>
+            Jangan hanya mengandalkan kondisi tubuh yang terlihat sehat. Kenali
+            kesehatan Anda melalui pemeriksaan laboratorium di Klinik Berkat
+            Insani.
+            <br />
+            <br />
+            Deteksi dini, jaga kesehatan, mulai dari sekarang!
+          </>
+        ) : (
+          `Halaman detail ${title} dapat dihubungkan setelah informasi layanan klinik dikonfirmasi.`
+        ),
     });
   };
 
