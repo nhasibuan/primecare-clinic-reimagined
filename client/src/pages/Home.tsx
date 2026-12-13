@@ -75,10 +75,11 @@ const careCards: CareCard[] = [
     tag: "Kandungan & USG",
   },
   {
-    title: "Poli Bedah",
-    text: "Dr. Uwais Sp.B. Senin - Minggu, Jam 09.00 - 21.00 WITA (Sesuai perjanjian).",
-    image: assets.facilityStay,
-    tag: "Bedah umum",
+    title: "Dr. Uwais Sp.B",
+    text: "Jadwal Praktek : Senin–Minggu sesuai perjanjian",
+    image: "https://i.imgur.com/q6NJfNs.jpeg",
+    imageClassName: "mx-auto max-h-full w-auto",
+    tag: "Poli Bedah Ringan",
   },
 ];
 
