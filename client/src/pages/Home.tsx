@@ -39,6 +39,7 @@ const serviceTabs = [
   "Rawat Inap",
   "Vaksinasi",
   "Keluarga Berencana",
+  "MCU",
   "Farmasi dan Apotek",
 ];
 
@@ -254,6 +255,16 @@ export default function Home() {
       ),
     },
     5: {
+      images: ["https://i.imgur.com/FLzVWMA.jpeg"],
+      text: (
+        <>
+          Klinik Berkat Insani menyediakan layanan Medical Check Up (MCU),
+          meliputi pemeriksaan fisik, tekanan darah, berat dan tinggi badan,
+          gula darah, kolesterol, asam urat, darah lengkap, serta urine.
+        </>
+      ),
+    },
+    6: {
       images: ["https://i.imgur.com/sO0pWoB.png"],
       text: (
         <>
@@ -290,7 +301,8 @@ export default function Home() {
       2: "RAWAT INAP NYAMAN, PERAWATAN PENUH PERHATIAN",
       3: "VAKSINASI UNTUK PERLINDUNGAN KELUARGA!",
       4: "KELUARGA BERENCANA, HIDUP LEBIH SEJAHTERA!",
-      5: "OBAT TEPAT, PENGGUNAAN LEBIH AMAN!",
+      5: "KENALI KONDISI KESEHATAN, MULAI DARI SEKARANG!",
+      6: "OBAT TEPAT, PENGGUNAAN LEBIH AMAN!",
     };
     const descriptions: Record<number, React.ReactNode> = {
       0: (
@@ -345,6 +357,14 @@ export default function Home() {
         </>
       ),
       5: (
+        <>
+          Pemeriksaan kesehatan dan konsultasi medis.
+          <br />
+          <br />
+          Deteksi dini, jaga kesehatan, wujudkan hidup lebih sehat!
+        </>
+      ),
+      6: (
         <>
           Apotek Klinik Berkat Insani melayani resep dokter, penyediaan obat,
           informasi dosis dan aturan pakai, serta edukasi penggunaan obat
@@ -542,7 +562,7 @@ export default function Home() {
               [
                 ShieldCheck,
                 "Layanan Kesehatan",
-                "Pilihan layanan untuk Laboratorium, UGD, Rawat Inap, Vaksinasi, Keluarga Berencana, dan Apotek",
+                "Pilihan layanan untuk Laboratorium, UGD, Rawat Inap, Vaksinasi, Keluarga Berencana, MCU, dan Apotek",
               ],
               [
                 Clock3,
