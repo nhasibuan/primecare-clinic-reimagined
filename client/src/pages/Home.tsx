@@ -65,7 +65,7 @@ const careCards: CareCard[] = [
     title: "Drg. Ulia Idiantoro",
     text: "Jadwal Praktek : Senin–Jumat dan Minggu pukul 16.30–21.00 WITA, Sabtu libur",
     image: "https://i.imgur.com/x8RNX1W.jpeg",
-    imageClassName: "absolute inset-0 m-auto h-auto w-[26.5%] object-contain",
+    imageClassName: "mx-auto h-full w-auto object-contain",
     tag: "Poli Gigi",
   },
   {
