@@ -215,9 +215,8 @@ export default function Home() {
       images: ["https://i.imgur.com/aDOdWLV.png"],
       text: (
         <>
-          Klinik Berkat Insani dilengkapi dengan Instalasi Gawat Darurat (IGD),
-          yang siap melayani pasien dengan ketersediaan dokter setiap saat selama
-          24 jam tanpa henti.
+          UGD Klinik Berkat Insani siap melayani pemeriksaan darurat,
+          pertolongan pertama, penanganan luka dan cedera, serta keluhan akut.
         </>
       ),
     },
@@ -263,8 +262,11 @@ export default function Home() {
 
   const explore = (title: string, index: number) => {
     setActiveTab(index);
-    const headline = index === 0 ? "SUDAH CEK KESEHATAN ANDA ?" : "Informasi layanan";
-    toast(headline, {
+    const headlines: Record<number, string> = {
+      0: "SUDAH CEK KESEHATAN ANDA ?",
+      1: "BUTUH PERTOLONGAN MEDIS? UGD KAMI SIAGA 24 JAM!",
+    };
+    toast(headlines[index] ?? "Informasi layanan", {
       description:
         index === 0 ? (
           <>
@@ -274,6 +276,15 @@ export default function Home() {
             <br />
             <br />
             Deteksi dini, jaga kesehatan, mulai dari sekarang!
+          </>
+        ) : index === 1 ? (
+          <>
+            Klinik Berkat Insani dilengkapi dengan Unit Gawat Darurat (UGD) yang
+            siap melayani pasien dengan ketersediaan dokter setiap saat tanpa
+            henti.
+            <br />
+            <br />
+            Kami juga menyediakan stabilisasi awal dan rujukan bila diperlukan.
           </>
         ) : (
           `Halaman detail ${title} dapat dihubungkan setelah informasi layanan klinik dikonfirmasi.`
