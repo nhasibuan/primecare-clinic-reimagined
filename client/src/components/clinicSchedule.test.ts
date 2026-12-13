@@ -60,7 +60,7 @@ const TEST_SCHEDULE: Record<
     Sabtu: { start: "09:00", end: "21:00", note: "Sesuai perjanjian" },
     Minggu: { start: "09:00", end: "21:00", note: "Sesuai perjanjian" },
   },
-  "Poli Bedah": {
+  "Poli Bedah Ringan": {
     Senin: { start: "09:00", end: "21:00", note: "Sesuai perjanjian" },
     Selasa: { start: "09:00", end: "21:00", note: "Sesuai perjanjian" },
     Rabu: { start: "09:00", end: "21:00", note: "Sesuai perjanjian" },
@@ -316,11 +316,11 @@ describe("clinic schedule validation", () => {
     expect(result.open?.note).toBe("Sesuai perjanjian");
   });
 
-  // ── Poli Bedah ──────────────────────────────────────────────────────────
-  it("accepts time within Poli Bedah's Sunday hours (09:00-21:00)", () => {
+  // ── Poli Bedah Ringan ──────────────────────────────────────────────────────────
+  it("accepts time within Poli Bedah Ringan's Sunday hours (09:00-21:00)", () => {
     const result = getScheduleStatus(
       TEST_SCHEDULE,
-      "Poli Bedah",
+      "Poli Bedah Ringan",
       "2026-09-13",
       "09",
       "00",
@@ -330,10 +330,10 @@ describe("clinic schedule validation", () => {
     expect(result.dayName).toBe("Minggu");
   });
 
-  it("accepts time within Poli Bedah's Monday hours (20:00)", () => {
+  it("accepts time within Poli Bedah Ringan's Monday hours (20:00)", () => {
     const result = getScheduleStatus(
       TEST_SCHEDULE,
-      "Poli Bedah",
+      "Poli Bedah Ringan",
       "2026-09-14",
       "08",
       "00",
@@ -343,10 +343,10 @@ describe("clinic schedule validation", () => {
     expect(result.dayName).toBe("Senin");
   });
 
-  it("rejects time before Poli Bedah's Sunday opening (08:00)", () => {
+  it("rejects time before Poli Bedah Ringan's Sunday opening (08:00)", () => {
     const result = getScheduleStatus(
       TEST_SCHEDULE,
-      "Poli Bedah",
+      "Poli Bedah Ringan",
       "2026-09-13",
       "08",
       "00",
@@ -357,10 +357,10 @@ describe("clinic schedule validation", () => {
     expect(result.message).toContain("09:00");
   });
 
-  it("shows schedule note for Poli Bedah", () => {
+  it("shows schedule note for Poli Bedah Ringan", () => {
     const result = getScheduleStatus(
       TEST_SCHEDULE,
-      "Poli Bedah",
+      "Poli Bedah Ringan",
       "2026-09-14",
       "10",
       "00",

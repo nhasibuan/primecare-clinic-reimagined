@@ -44,10 +44,10 @@ export const POLI: PoliMeta[] = [
     aliases: /\b(kandungan|obgyn|usg|kehamilan|hamil)\b/i,
   },
   {
-    name: "Poli Bedah",
-    short: "Bedah",
+    name: "Poli Bedah Ringan",
+    short: "Bedah Ringan",
     doctor: "Dr. Uwais Sp.B",
-    aliases: /\b(bedah|operasi)\b/i,
+    aliases: /\b(bedah ringan|bedah|operasi)\b/i,
   },
 ];
 
@@ -236,7 +236,15 @@ function weeklySummary(poli: PoliMeta): string {
     day => `${day} ${rangeLabel(days[day])}`
   );
   const closed = DAY_NAMES.filter(day => !days[day]);
+  const notes = [
+    ...new Set(
+      Object.values(days)
+        .map(schedule => schedule.note)
+        .filter((note): note is string => !!note)
+    ),
+  ];
   const parts = [`${poli.name} — ${poli.doctor}: ${entries.join("; ")} WITA.`];
+  if (notes.length > 0) parts.push(`${notes.join(", ")}.`);
   if (closed.length > 0) parts.push(`Tutup: ${closed.join(", ")}.`);
   return parts.join(" ");
 }

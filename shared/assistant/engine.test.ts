@@ -41,7 +41,7 @@ describe("golden set — status deterministik", () => {
     expect(names(SAT_1000)).toEqual([
       "Poli Umum",
       "Poli Penyakit Dalam",
-      "Poli Bedah",
+      "Poli Bedah Ringan",
     ]);
   });
 
@@ -58,7 +58,7 @@ describe("golden set — status deterministik", () => {
     expect(names(SUN_1200)).toEqual([
       "Poli Penyakit Dalam",
       "Poli Kandungan",
-      "Poli Bedah",
+      "Poli Bedah Ringan",
     ]);
   });
 
