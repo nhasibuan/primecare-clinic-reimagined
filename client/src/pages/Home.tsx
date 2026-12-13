@@ -227,8 +227,8 @@ export default function Home() {
       ],
       text: (
         <>
-          Rawat Inap — layanan rawat inap dengan fasilitas kamar yang nyaman dan
-          perawatan profesional selama masa pemulihan.
+          Layanan rawat inap Klinik Berkat Insani dilengkapi dengan fasilitas
+          kamar yang nyaman dan perawatan profesional selama masa pemulihan.
         </>
       ),
     },
@@ -265,30 +265,46 @@ export default function Home() {
     const headlines: Record<number, string> = {
       0: "SUDAH CEK KESEHATAN ANDA ?",
       1: "BUTUH PERTOLONGAN MEDIS? UGD KAMI SIAGA 24 JAM!",
+      2: "RAWAT INAP NYAMAN, PERAWATAN PENUH PERHATIAN",
+    };
+    const descriptions: Record<number, React.ReactNode> = {
+      0: (
+        <>
+          Jangan hanya mengandalkan kondisi tubuh yang terlihat sehat. Kenali
+          kesehatan Anda melalui pemeriksaan laboratorium di Klinik Berkat
+          Insani.
+          <br />
+          <br />
+          Deteksi dini, jaga kesehatan, mulai dari sekarang!
+        </>
+      ),
+      1: (
+        <>
+          Klinik Berkat Insani dilengkapi dengan Unit Gawat Darurat (UGD) yang
+          siap melayani pasien dengan ketersediaan dokter setiap saat tanpa
+          henti.
+          <br />
+          <br />
+          Kami juga menyediakan stabilisasi awal dan rujukan bila diperlukan.
+        </>
+      ),
+      2: (
+        <>
+          Klinik Berkat Insani menyediakan fasilitas rawat inap dengan ruang
+          bersih dan nyaman, pemantauan kesehatan, pelayanan keperawatan,
+          pemberian obat sesuai instruksi dokter, serta edukasi bagi pasien dan
+          keluarga.
+          <br />
+          <br />
+          Kami mendampingi setiap proses pemulihan dengan kepedulian dan
+          mengutamakan keselamatan pasien.
+        </>
+      ),
     };
     toast(headlines[index] ?? "Informasi layanan", {
       description:
-        index === 0 ? (
-          <>
-            Jangan hanya mengandalkan kondisi tubuh yang terlihat sehat. Kenali
-            kesehatan Anda melalui pemeriksaan laboratorium di Klinik Berkat
-            Insani.
-            <br />
-            <br />
-            Deteksi dini, jaga kesehatan, mulai dari sekarang!
-          </>
-        ) : index === 1 ? (
-          <>
-            Klinik Berkat Insani dilengkapi dengan Unit Gawat Darurat (UGD) yang
-            siap melayani pasien dengan ketersediaan dokter setiap saat tanpa
-            henti.
-            <br />
-            <br />
-            Kami juga menyediakan stabilisasi awal dan rujukan bila diperlukan.
-          </>
-        ) : (
-          `Halaman detail ${title} dapat dihubungkan setelah informasi layanan klinik dikonfirmasi.`
-        ),
+        descriptions[index] ??
+        `Halaman detail ${title} dapat dihubungkan setelah informasi layanan klinik dikonfirmasi.`,
     });
   };
 
