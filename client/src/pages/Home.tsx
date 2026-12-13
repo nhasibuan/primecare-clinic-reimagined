@@ -542,7 +542,7 @@ export default function Home() {
               [
                 ShieldCheck,
                 "Layanan Kesehatan",
-                "Pilihan layanan untuk Laboratorium, UGD, Rawat Inap, Vaksinasi, dan Apotek",
+                "Pilihan layanan untuk Laboratorium, UGD, Rawat Inap, Vaksinasi, Keluarga Berencana, dan Apotek",
               ],
               [
                 Clock3,
