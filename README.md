@@ -1000,14 +1000,16 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
-- `88b6b48` · 2026-12-12 · fix(deploy): load env literally so the build survives quoted values and $
-- `1c84d57` · 2026-12-12 · fix(deploy): export VITE\_\* before the client build
-- `8e81ad4` · 2026-12-12 · fix(captcha): stop latching "unavailable", recover without a reload
-- `6200093` · 2026-12-12 · chore(ops): decommission the vm-17 standby, single origin -\> Vercel mirror
-- `d7a7857` · 2026-12-12 · feat(ops): tested security headers, honest 404s, off-site backup — and drop the Manus debug harness
-- `a4861e0` · 2026-12-12 · feat(ui): "Dokter Kami" nav label, Layanan above the care section, trust bar dissolved into the page
-- `6e0cbad` · 2026-12-12 · chore(deps): tooling + data groups (supersedes #22, #24)
-- `148a84c` · 2026-12-08 · chore(ha): rename the primary origin to primary.berkatinsani.id
+- `eb2c926` · 2026-12-14 · fix(watchdog): probe /livez routinely, /healthz deep check 6-hourly alert-only
+- `8e1c629` · 2026-12-13 · feat(home): add MCU tab before Farmasi dan Apotek
+- `8ce6704` · 2026-12-13 · fix(home): include Keluarga Berencana in hero strip service list
+- `33f81df` · 2026-12-13 · feat(home): add Keluarga Berencana tab before Farmasi dan Apotek
+- `1211688` · 2026-12-13 · fix(home): add Vaksinasi to hero strip service list
+- `8c4eca1` · 2026-12-13 · fix(home): Vaksinasi tab body; rename Apotek tab to Farmasi dan Apotek
+- `e87791c` · 2026-12-13 · feat(home): add Vaksinasi tab before Apotek with its own copy and image
+- `307227d` · 2026-12-13 · feat(home): Apotek copy; complete per-tab toast copy for all four tabs
+- `a8e3c3f` · 2026-12-13 · feat(home): Rawat Inap copy; keyed toast maps for service tabs
+- `9770a9c` · 2026-12-13 · fix(home): rename IGD tab and strip label to UGD
 <!-- recent-changes:end -->
 
 ## Contributing
