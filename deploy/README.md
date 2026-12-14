@@ -52,8 +52,11 @@ the current admin login depends on the dev backdoor (`/api/dev/login`).
   of 0 with `RESULT: PASS` is the only proof that backups are restorable —
   a successful _backup_ alone proves nothing.
 - **Uptime watchdog:** every 2 minutes via `primecare-watchdog.timer` —
-  checks `http://localhost:3000/healthz` and
-  `https://www.berkatinsani.id/healthz`. Local failure → restart
+  checks `http://localhost:3000/livez` and
+  `https://www.berkatinsani.id/livez` (no database touch; a 2-minute
+  `/healthz` probe kept Neon compute awake 24/7 and burned ~6 CU-hours/day).
+  The `/healthz` deep check runs at most every 6 hours, alert only, no
+  restart. Local failure → restart
   `primecare`; public failure with local healthy → restart `cloudflared`
   (both double-checked with a grace window first, so deploys/restarts don't
   get kicked mid-cycle). Alerts fire on state transitions only (no spam):

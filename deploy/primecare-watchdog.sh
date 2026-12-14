@@ -5,8 +5,14 @@
 # hangs): health-checks the app and the tunnel every 2 minutes and restarts
 # the offending unit when something stops answering.
 #
-#   local /healthz fails          → restart primecare (double-checked first)
+#   local /livez fails            → restart primecare (double-checked first)
 #   public URL fails, local ok    → restart cloudflared (tunnel remediation)
+#
+# Routine probes use /livez, which never touches the database. /healthz is a
+# deep check that pings Neon; probing it every 2 minutes kept the Neon
+# compute awake 24/7 (0.25 CU x 24h = ~6 CU-hours/day, 80/100 of the monthly
+# allowance by 13 Dec). The deep check now runs at most every 6 hours and
+# only alerts — a database/quota outage is not fixed by restarting the app.
 #
 # Outputs:
 #   - /root/uptime-checks.log    one line per check (rotated at 1 MB) — the
@@ -20,8 +26,11 @@
 # writes no per-check line, executes no systemctl restarts).
 set -uo pipefail
 
-LOCAL_URL="${LOCAL_URL:-http://localhost:3000/healthz}"
-PUBLIC_URL="${PUBLIC_URL:-https://www.berkatinsani.id/healthz}"
+LOCAL_URL="${LOCAL_URL:-http://localhost:3000/livez}"
+PUBLIC_URL="${PUBLIC_URL:-https://www.berkatinsani.id/livez}"
+DEEP_URL="${DEEP_URL:-http://localhost:3000/healthz}"
+DEEP_INTERVAL_SECS="${DEEP_INTERVAL_SECS:-21600}"
+DEEP_STATE_FILE="/root/.uptime-watchdog-lastdeep"
 STATUS="/root/uptime-status.txt"
 HISTORY="/root/uptime-history.log"
 CHECKS="/root/uptime-checks.log"
@@ -152,6 +161,19 @@ elif [ "$state" != "UP" ]; then
   fi
 fi
 echo "$state" > "$STATE_FILE"
+
+# --- deep check (database) at most every DEEP_INTERVAL_SECS, alert only ------
+lastdeep=$(cat "$DEEP_STATE_FILE" 2>/dev/null || echo 0)
+if [ $((nowepoch - lastdeep)) -ge "$DEEP_INTERVAL_SECS" ]; then
+  probe "$DEEP_URL" 10
+  if [ "$DRY_RUN" != "1" ]; then
+    date +%s > "$DEEP_STATE_FILE"
+    echo "$now DEEP l=$RESP_OK/${RESP_MS}ms" >> "$CHECKS"
+  fi
+  if [ "$RESP_OK" -eq 0 ]; then
+    notify "DEEP-CHECK" "$DEEP_URL failed (database unreachable?); no restart attempted"
+  fi
+fi
 
 # --- status report -------------------------------------------------------------
 {
