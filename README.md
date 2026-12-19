@@ -1000,6 +1000,7 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `608d3b2` · 2026-12-19 · fix(uptime): exclude DEEP deep-check lines from uptime/incident counts
 - `eb2c926` · 2026-12-14 · fix(watchdog): probe /livez routinely, /healthz deep check 6-hourly alert-only
 - `8e1c629` · 2026-12-13 · feat(home): add MCU tab before Farmasi dan Apotek
 - `8ce6704` · 2026-12-13 · fix(home): include Keluarga Berencana in hero strip service list
@@ -1009,7 +1010,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `e87791c` · 2026-12-13 · feat(home): add Vaksinasi tab before Apotek with its own copy and image
 - `307227d` · 2026-12-13 · feat(home): Apotek copy; complete per-tab toast copy for all four tabs
 - `a8e3c3f` · 2026-12-13 · feat(home): Rawat Inap copy; keyed toast maps for service tabs
-- `9770a9c` · 2026-12-13 · fix(home): rename IGD tab and strip label to UGD
 <!-- recent-changes:end -->
 
 ## Contributing
