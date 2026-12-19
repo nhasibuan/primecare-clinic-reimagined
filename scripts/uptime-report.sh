@@ -35,6 +35,12 @@ rows=$(awk -v cut="$CUTOVER_EPOCH" '
     if (epoch >= cut) print
   }' "$CHECKS")
 
+# DEEP lines are the 6-hourly /healthz database check appended to the same
+# log by the watchdog; they are not 2-minute uptime checks and must not
+# count toward total/uptime or as incidents when they succeed.
+deep=$(printf '%s\n' "$rows" | awk '$2=="DEEP"' | grep -c . || true)
+deep_failed=$(printf '%s\n' "$rows" | awk '$2=="DEEP" && $3 ~ /^l=0\//' | grep -c . || true)
+rows=$(printf '%s\n' "$rows" | awk '$2!="DEEP"')
 total=$(printf '%s\n' "$rows" | grep -c .)
 [ "$total" -gt 0 ] || { echo "no checks in the last ${HOURS}h (log may predate the window)" >&2; exit 1; }
 up=$(printf '%s\n' "$rows" | awk '$2=="UP"' | grep -c .)
@@ -57,8 +63,8 @@ incident_count=$(printf '%s\n' "$incidents" | grep -c . || true)
 restarts=$(printf '%s\n' "$rows" | grep -c 'act=restarted' || true)
 
 if [ "$FORMAT" = "json" ]; then
-  printf '{"window_hours":%s,"checks":%s,"up":%s,"degraded":%s,"down":%s,"uptime_pct":%s,"avg_response_ms":%s,"incidents":%s,"watchdog_restarts":%s,"generated_at":"%s"}\n' \
-    "$HOURS" "$total" "$up" "$degraded" "$down" "$pct" "$avg_ms" "$incident_count" "$restarts" \
+  printf '{"window_hours":%s,"checks":%s,"up":%s,"degraded":%s,"down":%s,"uptime_pct":%s,"avg_response_ms":%s,"incidents":%s,"watchdog_restarts":%s,"deep_checks":%s,"deep_failed":%s,"generated_at":"%s"}\n' \
+    "$HOURS" "$total" "$up" "$degraded" "$down" "$pct" "$avg_ms" "$incident_count" "$restarts" "$deep" "$deep_failed" \
     "$(date -u +%FT%TZ)"
   exit 0
 fi
@@ -70,6 +76,7 @@ echo "  uptime:            ${pct}%  (UP: $up, DEGRADED: $degraded, DOWN: $down)"
 echo "  avg response:      ${avg_ms} ms"
 echo "  incident starts:   $incident_count"
 echo "  watchdog restarts: $restarts"
+echo "  deep checks:       $deep (failed: $deep_failed)"
 if [ "$incident_count" -gt 0 ]; then
   echo "  incidents:"
   printf '%s\n' "$incidents" | sed 's/^/    /'

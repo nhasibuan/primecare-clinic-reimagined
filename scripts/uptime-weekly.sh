@@ -29,6 +29,7 @@ uptime_pct=$(printf '%s' "$JSON" | sed -n 's/.*"uptime_pct":\([0-9.]*\).*/\1/p')
 avg_ms=$(printf '%s' "$JSON" | sed -n 's/.*"avg_response_ms":\([0-9.]*\).*/\1/p')
 incidents=$(printf '%s' "$JSON" | sed -n 's/.*"incidents":\([0-9]*\).*/\1/p')
 restarts=$(printf '%s' "$JSON" | sed -n 's/.*"watchdog_restarts":\([0-9]*\).*/\1/p')
+deep_failed=$(printf '%s' "$JSON" | sed -n 's/.*"deep_failed":\([0-9]*\).*/\1/p')
 
 flags=""
 awk -v u="$uptime_pct" -v f="$UPTIME_FLOOR_PCT" 'BEGIN{exit !(u<f)}' \
@@ -37,6 +38,7 @@ awk -v l="$avg_ms" -v w="$LATENCY_WARN_MS" 'BEGIN{exit !(l>w)}' \
   && flags="${flags}avg latency ${avg_ms}ms > ${LATENCY_WARN_MS}ms; "
 [ "$incidents" -gt 0 ] 2>/dev/null && flags="${flags}${incidents} incident(s); "
 [ "$restarts" -gt 0 ] 2>/dev/null && flags="${flags}${restarts} watchdog restart(s); "
+[ "$deep_failed" -gt 0 ] 2>/dev/null && flags="${flags}${deep_failed} deep check failure(s); "
 
 if [ -n "$flags" ]; then
   verdict="ATTENTION: $flags"
