@@ -1000,6 +1000,7 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `dce6035` · 2026-12-21 · perf(cache): cache publicContent + public schedule 60 min to cut Neon wakes
 - `608d3b2` · 2026-12-19 · fix(uptime): exclude DEEP deep-check lines from uptime/incident counts
 - `eb2c926` · 2026-12-14 · fix(watchdog): probe /livez routinely, /healthz deep check 6-hourly alert-only
 - `8e1c629` · 2026-12-13 · feat(home): add MCU tab before Farmasi dan Apotek
@@ -1009,7 +1010,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `8c4eca1` · 2026-12-13 · fix(home): Vaksinasi tab body; rename Apotek tab to Farmasi dan Apotek
 - `e87791c` · 2026-12-13 · feat(home): add Vaksinasi tab before Apotek with its own copy and image
 - `307227d` · 2026-12-13 · feat(home): Apotek copy; complete per-tab toast copy for all four tabs
-- `a8e3c3f` · 2026-12-13 · feat(home): Rawat Inap copy; keyed toast maps for service tabs
 <!-- recent-changes:end -->
 
 ## Contributing
