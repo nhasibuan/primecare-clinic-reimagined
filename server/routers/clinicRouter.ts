@@ -25,6 +25,11 @@ import { MediaPolicyError, assertMediaUploadAllowed } from "../mediaPolicy";
 import { createRateLimiter } from "../rateLimiterFactory";
 import { saveScheduleEntry } from "../services/scheduleService";
 import { bumpPackVersion } from "../cagCache";
+import {
+  invalidatePublic,
+  PUBLIC_CONTENT_KEY,
+  PUBLIC_SCHEDULE_KEY,
+} from "../publicContentCache";
 import { isPrivateBucketConfigured, storagePut } from "../storage";
 import { normalizeAssetFileName, decodeMediaUpload } from "../utils/mediaUtils";
 import { adminProcedure, publicProcedure, router } from "../_core/trpc";
@@ -78,6 +83,7 @@ export const clinicRouter = router({
     .input(profileInput)
     .mutation(async ({ ctx, input }) => {
       await saveClinicProfile(input);
+      invalidatePublic(PUBLIC_CONTENT_KEY);
       await recordAuditLog({
         actorId: ctx.user.id,
         action: "clinic.updateProfile",
@@ -92,6 +98,7 @@ export const clinicRouter = router({
     .input(serviceInput)
     .mutation(async ({ ctx, input }) => {
       await saveService(input);
+      invalidatePublic(PUBLIC_CONTENT_KEY);
       await recordAuditLog({
         actorId: ctx.user.id,
         action: "clinic.saveService",
@@ -122,6 +129,7 @@ export const clinicRouter = router({
       // today; the bump only costs one recompute, and becomes load-bearing once
       // the pack is built from the database.)
       void bumpPackVersion();
+      invalidatePublic(PUBLIC_SCHEDULE_KEY);
       await recordAuditLog({
         actorId: ctx.user.id,
         action: "clinic.saveSchedule",

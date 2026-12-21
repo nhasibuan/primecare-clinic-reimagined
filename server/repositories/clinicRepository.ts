@@ -8,6 +8,10 @@ import {
   clinicians,
 } from "../../drizzle/schema";
 import { getDb, requireDb } from "../db";
+import {
+  getOrLoadPublic,
+  PUBLIC_CONTENT_KEY,
+} from "../publicContentCache";
 
 export type ClinicProfileInput = {
   name: string;
@@ -28,6 +32,10 @@ export type ServiceInput = {
 };
 
 export async function getPublicClinicContent() {
+  return getOrLoadPublic(PUBLIC_CONTENT_KEY, loadPublicClinicContent);
+}
+
+async function loadPublicClinicContent() {
   const db = await getDb();
   if (!db) throw new Error("Database is temporarily unavailable.");
   const [profile] = await db.select().from(clinicProfiles).limit(1);

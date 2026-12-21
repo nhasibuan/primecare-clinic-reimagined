@@ -19,6 +19,10 @@ import {
   upsertClinicianByName,
   upsertOpeningSchedule,
 } from "../repositories/clinicRepository";
+import {
+  getOrLoadPublic,
+  PUBLIC_SCHEDULE_KEY,
+} from "../publicContentCache";
 
 export type ScheduleRow = {
   service: string;
@@ -150,9 +154,16 @@ export type PublicSchedule = {
 export async function loadPublicSchedule(): Promise<PublicSchedule> {
   const fallback: PublicSchedule = { map: CLINIC_SCHEDULE, source: "static" };
   try {
-    const rows = await getPublishedScheduleRows();
-    const map = buildScheduleMap(rows);
-    return Object.keys(map).length > 0 ? { map, source: "db" } : fallback;
+    // Cached 60 min (see publicContentCache); a stale entry is served on
+    // database failure, and the static fallback below is never cached, so a
+    // transient outage cannot pin the fallback for the TTL.
+    return await getOrLoadPublic(PUBLIC_SCHEDULE_KEY, async () => {
+      const rows = await getPublishedScheduleRows();
+      const map = buildScheduleMap(rows);
+      return Object.keys(map).length > 0
+        ? { map, source: "db" as const }
+        : fallback;
+    });
   } catch (error) {
     console.warn(
       JSON.stringify({

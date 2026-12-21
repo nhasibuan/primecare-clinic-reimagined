@@ -176,7 +176,7 @@ export default function Home() {
   const [assistantOpen, setAssistantOpen] = useState(false);
   const { data: persistedClinic } = trpc.clinic.publicContent.useQuery(
     undefined,
-    { staleTime: 60_000 }
+    { staleTime: 15 * 60_000 }
   );
   const activeWhatsappUrl =
     persistedClinic?.profile?.whatsappUrl ?? whatsappUrl;
