@@ -13,7 +13,11 @@ on:
   pull_request:
     paths:
       - "package.json"
+      - "pnpm-workspace.yaml"
       - "pnpm-lock.yaml"
+      - "docs/dependency-audit-gate.md"
+      - "scripts/audit*"
+      - "server/auditClassifier.test.ts"
       - "README.md"
       - "scripts/verifyReadme.mjs"
       - "scripts/updateReadmeChanges.mjs"
@@ -23,7 +27,11 @@ on:
       - main
     paths:
       - "package.json"
+      - "pnpm-workspace.yaml"
       - "pnpm-lock.yaml"
+      - "docs/dependency-audit-gate.md"
+      - "scripts/audit*"
+      - "server/auditClassifier.test.ts"
       - "README.md"
       - "scripts/verifyReadme.mjs"
       - "scripts/updateReadmeChanges.mjs"
@@ -37,17 +45,17 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@v6
-        # No `version` input: the action reads packageManager from
-        # package.json (with its sha512 integrity hash). Specifying both
-        # fails the step with ERR_PNPM_BAD_PM_VERSION-style conflicts.
+      - uses: pnpm/action-setup@f3d73ada1fa6e5c0c19973ff70a3f5cabf225cc5 # v6.0.0
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 22
           cache: pnpm
+
+      - name: Verify pnpm version
+        run: test "$(pnpm --version)" = "11.29.2"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -67,11 +75,38 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@v6
-        # Same rule as the verify job: no `version` input here.
+      - uses: pnpm/action-setup@f3d73ada1fa6e5c0c19973ff70a3f5cabf225cc5 # v6.0.0
 
-      # Reads pnpm-lock.yaml; no install required.
-      - name: Audit production dependencies
-        run: pnpm audit --prod
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+
+      - name: Verify pnpm version
+        run: test "$(pnpm --version)" = "11.29.2"
+
+      - name: Classify production dependency audit
+        id: audit
+        run: node scripts/auditDependencies.mjs
+
+  osv-pr:
+    if: github.event_name == 'pull_request'
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@b063649de1d90608953d3544d68935524358a428
+    with:
+      fail-on-vuln: true
+      upload-sarif: false
+      scan-args: |-
+        -r
+        ./
+
+  osv-full:
+    if: github.event_name != 'pull_request'
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@b063649de1d90608953d3544d68935524358a428
+    with:
+      # Full scans are reported to code scanning; the PR diff is the blocking
+      # OSV check so pre-existing findings do not block unrelated pushes.
+      fail-on-vuln: false
+      scan-args: |-
+        -r
+        ./
