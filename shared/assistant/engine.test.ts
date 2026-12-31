@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   answerQuestion,
   buildKnowledgePack,
+  canonicalScheduleQuery,
   openPoli,
   scheduleFor,
   statusFor,
@@ -9,6 +10,7 @@ import {
   POLI,
   witaClock,
 } from "./engine";
+import { CLINIC_SCHEDULE } from "../clinicSchedule";
 
 /** Fixed WITA clock (UTC+8). 2026-11-28 is a Saturday, 11-29 Sunday, 11-30 Monday. */
 function at(date: string, time: string): Date {
@@ -33,6 +35,23 @@ describe("WITA clock", () => {
     expect(clock.hour).toBe(10);
     expect(clock.minute).toBe(0);
     expect(clock.iso).toBe("2026-11-28");
+  });
+});
+
+describe("published schedule override", () => {
+  it("uses a database-derived schedule map instead of the static fallback", () => {
+    const published = {
+      ...CLINIC_SCHEDULE,
+      "Poli Gigi": {
+        Sabtu: { start: "10:00", end: "12:00" },
+      },
+    };
+
+    expect(answerQuestion("Gigi buka hari Sabtu?", SAT_1000, published).answer).toContain(
+      "10.00–12.00"
+    );
+    expect(openPoli(SAT_1000, 0, published).map(status => status.poli)).toContain("Poli Gigi");
+    expect(buildKnowledgePack(SAT_1000, published)).toContain("Sabtu 10.00–12.00 WITA");
   });
 });
 
@@ -102,6 +121,15 @@ describe("golden set — status deterministik", () => {
 });
 
 describe("guardrail & intent", () => {
+  it("canonicalizes only recognized public schedule terms", () => {
+    expect(
+      canonicalScheduleQuery(
+        "Saya bernama Rahasia, dokter gigi buka hari Sabtu?",
+        "poli_status"
+      )
+    ).toBe("poli_status|Poli Gigi|Sabtu");
+  });
+
   it("pertanyaan darurat tidak masuk jalur jadwal", () => {
     const answer = answerQuestion("Saya nyeri dada hebat", MON_1700);
     expect(answer.intent).toBe("emergency");

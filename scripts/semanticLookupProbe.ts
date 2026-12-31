@@ -9,13 +9,12 @@ import { semanticLookup, similarityThreshold, templateHash } from "../server/sem
 const question = process.argv[2] ?? "Gigi buka hari Sabtu?";
 const template = answerQuestion(question, new Date()).answer;
 
-console.log("question:", question);
 console.log("template:", template);
 console.log("templateHash:", templateHash(template));
 console.log("threshold:", similarityThreshold());
 
 const started = Date.now();
-const result = await semanticLookup(question, template);
+const result = await semanticLookup(template, template);
 console.log(`elapsed=${Date.now() - started}ms embedding=${result.embedding ? "yes" : "no"}`);
 console.log("hit:", result.hit);
 process.exit(0);

@@ -1,8 +1,8 @@
 /**
  * SIPOLI assistant router.
  *
- * Deterministic schedule answers computed from shared/assistant/engine.ts —
- * no LLM call, no database read, so it keeps working when either is down.
+ * Deterministic schedule answers computed from shared/assistant/engine.ts
+ * using the published schedule with its static fallback.
  * A future paraphrase layer must run its output through validateAgainstPack().
  *
  * Redis (REDIS_URL, optional) adds a shared exact-answer cache, a bounded ask
@@ -15,6 +15,7 @@ import { z } from "zod";
 import {
   answerQuestion,
   buildKnowledgePack,
+  canonicalScheduleQuery,
   FAQ_QUESTIONS,
   openPoli,
   witaClock,
@@ -41,6 +42,7 @@ import {
   setCachedAnswer,
 } from "../cagCache";
 import { createRateLimiter } from "../rateLimiterFactory";
+import { loadPublicSchedule } from "../services/scheduleService";
 import { publicProcedure, router } from "../_core/trpc";
 
 /** 30 questions per minute per IP — CPU-only answers, generous but bounded. */
@@ -51,21 +53,22 @@ const askLimiter = createRateLimiter(
 
 export const assistantRouter = router({
   /** Today's open poli + FAQ chips for the first render. */
-  snapshot: publicProcedure.query(() => {
+  snapshot: publicProcedure.query(async () => {
     const now = new Date();
     const clock = witaClock(now);
+    const { map: schedule } = await loadPublicSchedule();
     // Warm the shared knowledge pack for the (future) paraphrase layer. The
     // deterministic path never reads it, so this is fire-and-forget.
     void readPackVersion().then(version =>
       readThroughKnowledgePack(version, clock.iso, () =>
-        buildKnowledgePack(now)
+        buildKnowledgePack(now, schedule)
       )
     );
     return {
       dayName: clock.dayName,
       dateIso: clock.iso,
       time: `${String(clock.hour).padStart(2, "0")}.${String(clock.minute).padStart(2, "0")}`,
-      open: openPoli(now).map(status => ({
+      open: openPoli(now, 0, schedule).map(status => ({
         poli: status.poli,
         doctor: status.doctor,
         start: status.start,
@@ -92,10 +95,14 @@ export const assistantRouter = router({
       const startedAt = Date.now();
       const now = new Date();
       const clock = witaClock(now);
+      const { map: schedule } = await loadPublicSchedule();
+      const answer = answerQuestion(input.question, now, schedule);
+      const safeQuery = canonicalScheduleQuery(input.question, answer.intent);
       // Keyed by pack epoch + WITA date: a schedule edit or midnight makes old
-      // answers unreachable without scanning or deleting keys.
+      // answers unreachable without scanning or deleting keys. The digest
+      // covers only extracted schedule terms and the deterministic answer.
       const version = await readPackVersion();
-      const key = answerKey(version, clock.iso, input.question);
+      const key = answerKey(version, clock.iso, `${safeQuery}|${answer.answer}`);
 
       const cached = await getCachedAnswer(key);
       if (cached) {
@@ -118,12 +125,12 @@ export const assistantRouter = router({
         };
       }
 
-      const answer = answerQuestion(input.question, now);
-
       // Semantic layer: reuse the answer already given to a near-duplicate
-      // question. The stored template hash must match this question's
-      // deterministic answer, so a vector hit can never change the facts.
-      const semantic = await semanticLookup(input.question, answer.answer);
+      // question. Only extracted public schedule terms are embedded; the
+      // user's untrusted wording never leaves this process or enters Redis.
+      const semantic = PARAPHRASE_INTENTS.has(answer.intent)
+        ? await semanticLookup(safeQuery, answer.answer)
+        : { hit: null, embedding: null };
       if (semantic.hit) {
         const payload = {
           answer: semantic.hit.answer,
@@ -153,10 +160,10 @@ export const assistantRouter = router({
         // Keeps the catalog fresh in the background; no-op after the first call.
         warmFreeModelCatalog();
         const pack = await readThroughKnowledgePack(version, clock.iso, () =>
-          buildKnowledgePack(now)
+          buildKnowledgePack(now, schedule)
         );
         const outcome = await paraphraseWithBudget(
-          { question: input.question, template: answer.answer, pack },
+          { template: answer.answer, pack },
           {
             // Free tier: 5–8 s latency, empty completions, and 429s. The chain
             // walks the `:free` catalog (context high→low) on retryable errors
@@ -180,7 +187,7 @@ export const assistantRouter = router({
                   ANSWER_TTL_S
                 );
                 void semanticStore(
-                  input.question,
+                  safeQuery,
                   answer.answer,
                   late.text,
                   answer.intent,
@@ -203,7 +210,7 @@ export const assistantRouter = router({
       // paraphrased answer is worth reusing; the template is already served by
       // the exact key and by the engine itself.
       if (llm === "ok") {
-        void semanticStore(input.question, answer.answer, text, answer.intent, semantic.embedding);
+        void semanticStore(safeQuery, answer.answer, text, answer.intent, semantic.embedding);
       }
       void recordAsk({
         day: clock.iso,

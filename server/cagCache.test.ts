@@ -82,16 +82,16 @@ describe("cache keys", () => {
     expect(askStreamKey()).toBe("primecare:cag:ask");
   });
 
-  it("normalises case and whitespace so paraphrases of the same question share a slot", () => {
-    const a = answerKey(1, "2026-12-02", "Gigi buka hari Sabtu?");
-    const b = answerKey(1, "2026-12-02", "  gigi   BUKA hari sabtu?  ");
+  it("normalises case and whitespace so the same answer shares a slot", () => {
+    const a = answerKey(1, "2026-12-02", "Poli Gigi tutup hari Sabtu.");
+    const b = answerKey(1, "2026-12-02", "  poli gigi   TUTUP hari sabtu.  ");
     expect(a).toBe(b);
   });
 
   it("changes key when the pack epoch or the WITA date changes", () => {
-    const base = answerKey(1, "2026-12-02", "Gigi buka hari Sabtu?");
-    expect(answerKey(2, "2026-12-02", "Gigi buka hari Sabtu?")).not.toBe(base);
-    expect(answerKey(1, "2026-12-03", "Gigi buka hari Sabtu?")).not.toBe(base);
+    const base = answerKey(1, "2026-12-02", "Poli Gigi tutup hari Sabtu.");
+    expect(answerKey(2, "2026-12-02", "Poli Gigi tutup hari Sabtu.")).not.toBe(base);
+    expect(answerKey(1, "2026-12-03", "Poli Gigi tutup hari Sabtu.")).not.toBe(base);
   });
 });
 

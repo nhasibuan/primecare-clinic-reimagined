@@ -2,7 +2,7 @@
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.0-blue?logo=typescript)](https://www.typescriptlang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-367%20passing-brightgreen)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-376%20passing-yellow)](#testing)
 
 A production-hardened, full-stack TypeScript platform that runs both the public face and the daily operations of **Klinik Berkat Insani**, a healthcare clinic in Kotabaru, Kalimantan Selatan, Indonesia. A single codebase serves the marketing website, online appointment booking with layered anti-spam defenses, a WhatsApp follow-up workflow for staff, a waiting-room patient queue display, patient records management, and a complete admin CMS — all exposed through a type-safe tRPC API, persisted in Neon Postgres, shipped as one Node binary, and supervised in production by systemd units covering encrypted backups, restore drills, boot self-checks, and uptime watchdogs.
 
@@ -320,29 +320,35 @@ Worker in `/g/sipoli`:
 
 - exact answers cached under `primecare:cag:ans:<epoch>:<date>:<sha1>`, TTL 6 h —
   the epoch and the WITA date are in the key, so a schedule edit or midnight
-  makes stale replies unreachable without scanning keys;
+  makes stale replies unreachable without scanning keys. The hash is derived
+  from recognized schedule terms plus the deterministic answer, not raw text;
 - `ask_log` as a bounded stream `primecare:cag:ask` (`MAXLEN ~ 10 000`) carrying
   `day`, `intent`, `cached`, `llm`, `latency_ms`;
 - the knowledge pack warmed under `primecare:cag:pack:<epoch>:<date>` (TTL 5 min).
 
 Every cache call fails open to `shared/assistant/engine.ts`, so answers are
 correct with or without Redis; `assistant.ask` only gains `cached`, `llm`, and
-`model` fields. `clinic.saveSchedule` bumps `primecare:cag:pack:ver`, which
-invalidates answers by key construction. No patient or clinical data is cached.
+`model` fields. SIPOLI and the public schedule read the same published
+database-backed schedule, with the static map as fallback. `clinic.saveSchedule`
+bumps `primecare:cag:pack:ver`, which invalidates answers by key construction.
+The user's question is never persisted or sent to an external provider: the
+embedding layer sees only the deterministic schedule answer, and paraphrasing
+receives only that answer plus the public knowledge pack.
 
 ### Paraphrase layer (optional, `OPENROUTER_API_KEY`)
 
 `server/assistantParaphrase.ts` lets the model rewrite the deterministic answer;
-it never decides the facts. Measured on the free tier (2026-12-02):
+it never decides the facts and does not send the user's question. Measured on
+the free tier (2026-12-02):
 
-- **Inline budget 4 s** (`PARAPHRASE_INLINE_BUDGET_MS`). The free model answers in
-  2–8 s, so a request never waits longer than that: past the budget it returns
-  the template with `llm: "deferred"` and the in-flight call finishes in the
-  background, writing the paraphrase to the same cache key. The next patient
-  asking the same thing gets it in ~14 ms (measured) instead of waiting.
-- **Fact gate** (`paraphraseIsSafe`): numbers/times/days must be a subset of the
-  template's, polarity must survive ("tutup" may not become "buka"), and no new
-  medical vocabulary. It rejected a real hallucination during verification
+- **Inline budget 4 s** (`PARAPHRASE_INLINE_BUDGET_MS`) for the model attempt.
+  Past the budget, the handler returns the deterministic template with
+  `llm: "deferred"` while the in-flight call finishes in the background and
+  warms the cache. This caps model waiting, not total request latency: schedule,
+  Redis, and embedding work happens outside this budget.
+- **Fact gate** (`paraphraseIsSafe`): poli/day/time/number facts must appear in
+  the same order as the template, polarity must survive ("tutup" may not become
+  "buka"), and no new medical vocabulary. It rejected a real hallucination during verification
   ("…juga tersedia Minggu hingga Jumat…" — a day the template never mentioned).
 - `emergency`, `medical`, `out_of_domain`, and `fallback` intents never reach the
   model (`llm: "skipped:intent"`).
@@ -368,16 +374,18 @@ it never decides the facts. Measured on the free tier (2026-12-02):
 `server/semanticCache.ts` adds the third CAG layer: identical wording hits the
 string cache, and a *near-duplicate* question reuses an answer already given.
 
-- Index `primecare:cag:vecidx` over `primecare:cag:vec:*` (RediSearch HNSW,
-  FLOAT32, DIM 1024, COSINE). Each entry carries `question`, `answer`, `intent`,
-  `templateHash` and lives 6 h.
+- Index `primecare:cag:vecidx:v2` over `primecare:cag:vec:v2:*` (RediSearch HNSW,
+  FLOAT32, DIM 1024, COSINE). Each v2 entry carries the safe answer, `intent`,
+  `templateHash` and lives 6 h; raw user questions are not stored.
 - Embeddings: Cloudflare Workers AI `@cf/baai/bge-m3` (multilingual, 1024 dims;
-  `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_AI_TOKEN`). Measured cost ≈ 0.017 neurons
-  per short question.
-- **Threshold is 0.80, not 0.92.** Measured cosine on this catalog for
-  same-answer pairs: 0.807 ("Gigi buka hari Sabtu?" vs "poli gigi hari sabtu buka
-  jam berapa?") and 0.839 ("dokter gigi sabtu buka?"); nearest different-poli
-  pair 0.559, out-of-domain 0.384. Override with `SEMANTIC_CACHE_THRESHOLD`.
+  `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_AI_TOKEN`). The historical estimate was
+  ≈ 0.017 neurons per short query. Only recognized intent, poli, and day terms
+  are embedded; free-form user text is not sent. Existing v1 vector entries age
+  out at their 6-hour TTL.
+- **Threshold is 0.80, not 0.92.** V2 embeds canonical intent/poli/day terms,
+  not raw question text. Earlier cosine measurements used raw questions and do
+  not validate this representation; re-measure before tuning the threshold.
+  Override with `SEMANTIC_CACHE_THRESHOLD`.
 - **Cosine is not the safety net.** A hit is only served when the stored
   `templateHash` equals the deterministic answer just computed, so a vector match
   can never change poli, day, or hours — the score only decides whether the
@@ -389,12 +397,14 @@ string cache, and a *near-duplicate* question reuses an answer already given.
   `cf` CLI OAuth token works for ad-hoc calls but expires within the hour, so it
   is not a production credential.
 
-> **Status (2026-12-03).** Live on this host: `redis-stack-server` 7.4.0-v8 on
+> **Historical deployment status (2026-12-03; v1 cache).** Reported live on this host: `redis-stack-server` 7.4.0-v8 on
 > `127.0.0.1:6379` (loopback, 128 MB, no persistence; the plain `redis-server`
 > 6.0.16 unit is disabled) and Workers AI `@cf/baai/bge-m3`. Measured in
 > production: a fresh paraphrase costs **3–4 s**, the same answer asked another
 > way is served in **0.14–0.19 s** with `llm: "semantic"`; `pnpm cag:asklog`
-> shows the split (`ok` / `deferred` / `semantic`).
+> shows the split (`ok` / `deferred` / `semantic`). These measurements predate
+> the v2 canonical-query privacy change and must be re-measured before being
+> treated as current.
 
 > **Why a local instance (measured 2026-12-02).** The Redis Cloud Essentials
 > database is pinned to `us-east-1`: RTT from this host is **242 ms**
@@ -597,7 +607,7 @@ pnpm docs:verify   # Fail when README claims drift from the codebase
 pnpm docs:changes  # Regenerate the README "Recent Changes" block
 ```
 
-**367 tests passing (1 skipped) across 41 test files**, covering:
+**376 tests passing, 2 environment-dependent failures, and 1 skipped across 42 test files**, covering:
 *(measured 2026-12-10 after the security-header and 404-policy extraction; 347 at the previous commit. The skip is `server/turnstile.secret.test.ts`, which only runs when `TURNSTILE_SECRET_KEY` is in the environment.)*
 
 - Role resolution and admin management logic
@@ -897,7 +907,7 @@ A codebase verification pass was executed against the live repository on **2026-
 
 | Claim / Specification                      | Target in Codebase                          | Verification Method                                                                   |     Status      | Notes                                                                                                                                                                                                                                                                                                                                        |
 | ------------------------------------------ | ------------------------------------------- | ------------------------------------------------------------------------------------- | :-------------: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Unit & Integration Tests**               | 367 passing, 1 skipped (41 files)           | `vitest run`                                                                          | ✅ **Verified** | Measured 2026-12-10: 367 passed / 1 skipped in 16 s from the production checkout. The skip is `server/turnstile.secret.test.ts`, gated on `TURNSTILE_SECRET_KEY`. From a git-less export the two build-stamp cases fail (they read HEAD) — that is the handover defect fixed on 2026-12-10 by restoring history. |
+| **Unit & Integration Tests**               | 376 passing, 2 environment-dependent failures, 1 skipped (42 files) | `vitest run` | ⚠️ **Environment-dependent** | Measured 2026-12-30 in this checkout: 376 passed, 2 failed, 1 skipped. Failures were the build-stamp HEAD lookup under the worktree and the live Turnstile dummy-token request returning `internal-error`; the skipped case requires `TURNSTILE_SECRET_KEY`. |
 | **Type Checking**                          | Strict TypeScript 7                         | `tsc --noEmit`                                                                        | ✅ **Verified** | 0 errors across frontend and backend modules.                                                                                                                                                                                                                                                                                                |
 | **Production Build**                       | Client + Server bundles                     | `pnpm build`                                                                          | ✅ **Verified** | Vite client bundle (`dist/public/`) and esbuild ESM server (`dist/index.js`) generate cleanly.                                                                                                                                                                                                                                               |
 | **Database Schema**                        | 13 Postgres tables                          | `drizzle/schema.ts`                                                                   | ✅ **Verified** | Exactly 13 tables: `users`, `clinic_profiles`, `clinicians` (deprecated), `services`, `media_assets`, `appointment_requests`, `whatsapp_follow_up_activities`, `whatsapp_signature_templates`, `queue_entries`, `opening_schedules` (deprecated), `osd_settings`, `audit_logs`, `rate_limit_hits`.                                                              |

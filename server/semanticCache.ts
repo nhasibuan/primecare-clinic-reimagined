@@ -5,7 +5,7 @@
  * layer makes different wordings produce different keys even when the answer is
  * identical. This module embeds the question with Cloudflare Workers AI
  * (`@cf/baai/bge-m3`, 1024 dims, multilingual) and reuses a cached answer when a
- * near-duplicate question was already answered.
+ * equivalent deterministic answer was already given.
  *
  * Correctness rule: a vector hit may only serve an answer whose deterministic
  * template is byte-identical to the one just computed. The embedding is an
@@ -19,9 +19,9 @@
  * the correctness, not the cosine score.
  *
  * Storage (Redis Stack / RediSearch):
- *   index  primecare:cag:vecidx  ON HASH PREFIX primecare:cag:vec:
- *   fields question TEXT, answer TEXT, intent TEXT, templateHash TAG, vector VECTOR
- *   entry  primecare:cag:vec:<sha1(normalized question)>, TTL 6 h
+ *   index  primecare:cag:vecidx:v2  ON HASH PREFIX primecare:cag:vec:v2:
+ *   fields answer TEXT, intent TEXT, templateHash TAG, vector VECTOR
+ *   entry  primecare:cag:vec:<sha1(deterministic template)>, TTL 6 h
  *
  * Everything fails open: no embedding token, no Redis module, or a slow model
  * simply means "no semantic hit" and the caller computes the answer.
@@ -32,8 +32,8 @@ import { createHash } from "crypto";
 import { ANSWER_TTL_S } from "./cagCache";
 import { ENV } from "./_core/env";
 
-export const SEMANTIC_INDEX = "primecare:cag:vecidx";
-export const SEMANTIC_PREFIX = "primecare:cag:vec:";
+export const SEMANTIC_INDEX = "primecare:cag:vecidx:v2";
+export const SEMANTIC_PREFIX = "primecare:cag:vec:v2:";
 export const EMBEDDING_MODEL = "@cf/baai/bge-m3";
 export const EMBEDDING_DIMENSIONS = 1024;
 /** Cosine similarity floor; see the header for the measurements behind 0.80. */
@@ -61,8 +61,8 @@ export type SemanticLookup = {
   embedding: Float32Array | null;
 };
 
-export function semanticEntryKey(question: string): string {
-  const normalized = question.trim().toLowerCase().replace(/\s+/g, " ");
+export function semanticEntryKey(template: string): string {
+  const normalized = template.trim().toLowerCase().replace(/\s+/g, " ");
   return `${SEMANTIC_PREFIX}${createHash("sha1").update(normalized).digest("hex")}`;
 }
 
@@ -161,8 +161,6 @@ async function ensureIndex(redis: SemanticRedisLike): Promise<boolean> {
       "1",
       SEMANTIC_PREFIX,
       "SCHEMA",
-      "question",
-      "TEXT",
       "answer",
       "TEXT",
       "intent",
@@ -258,7 +256,7 @@ export function parseSearchReply(reply: unknown): Record<string, string> | null 
  * `template` is the deterministic answer just computed for this question.
  */
 export async function semanticLookup(
-  question: string,
+  templateSeed: string,
   template: string,
   deps: {
     env?: NodeJS.ProcessEnv;
@@ -267,7 +265,7 @@ export async function semanticLookup(
   } = {}
 ): Promise<SemanticLookup> {
   const env = deps.env ?? process.env;
-  const embedding = await embedQuestion(question, { env, fetchImpl: deps.fetchImpl });
+  const embedding = await embedQuestion(templateSeed, { env, fetchImpl: deps.fetchImpl });
   if (!embedding) return { hit: null, embedding: null };
 
   const redis = deps.redis !== undefined ? deps.redis : await getRedis();
@@ -315,7 +313,7 @@ export async function semanticLookup(
 
 /** Stores (or refreshes) one vector entry with the answer actually served. */
 export async function semanticStore(
-  question: string,
+  templateSeed: string,
   template: string,
   answer: string,
   intent: string,
@@ -327,12 +325,10 @@ export async function semanticStore(
   if (!redis) return;
   if (!(await ensureIndex(redis))) return;
 
-  const key = semanticEntryKey(question);
+  const key = semanticEntryKey(templateSeed);
   try {
     await redis.hset(
       key,
-      "question",
-      question,
       "answer",
       answer,
       "intent",
