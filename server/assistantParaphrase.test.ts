@@ -80,6 +80,15 @@ describe("paraphraseIsSafe", () => {
     ).toBe(false);
   });
 
+  it("rejects a rewrite that changes which poli a schedule belongs to", () => {
+    expect(
+      paraphraseIsSafe(
+        "Poli Gigi tutup hari Sabtu. Poli Umum buka hari Rabu pukul 16.30–21.00 WITA.",
+        CLOSED_TEMPLATE
+      )
+    ).toBe(false);
+  });
+
   it("rejects a flipped polarity", () => {
     expect(
       paraphraseIsSafe("Poli Gigi buka hari Sabtu pukul 16.30–21.00 WITA.", CLOSED_TEMPLATE)
@@ -92,7 +101,7 @@ describe("paraphraseIsSafe", () => {
   it("accepts an open answer that still says it is open", () => {
     expect(
       paraphraseIsSafe(
-        "Saat ini hari Rabu pukul 12.30 WITA, yang buka Poli Umum sampai 21.00 WITA.",
+        "Saat ini hari Rabu pukul 12.30 WITA, Poli Umum buka dari pukul 09.00 sampai 21.00 WITA.",
         OPEN_TEMPLATE
       )
     ).toBe(true);
@@ -124,7 +133,7 @@ describe("paraphraseAnswer", () => {
   it("returns disabled without a key and never calls the model", async () => {
     const chatFn = vi.fn();
     const outcome = await paraphraseAnswer(
-      { question: "Gigi buka Sabtu?", template: CLOSED_TEMPLATE, pack: "PACK" },
+      { template: CLOSED_TEMPLATE, pack: "PACK" },
       { env: {}, chat: chatFn }
     );
     expect(outcome).toMatchObject({ status: "disabled" });
@@ -136,7 +145,7 @@ describe("paraphraseAnswer", () => {
       result("**Poli Gigi tutup** hari Sabtu. Jadwal berikutnya Rabu 16.30–21.00 WITA.")
     );
     const outcome = await paraphraseAnswer(
-      { question: "Gigi buka Sabtu?", template: CLOSED_TEMPLATE, pack: "PACK" },
+      { template: CLOSED_TEMPLATE, pack: "PACK" },
       { env: { OPENROUTER_API_KEY: "sk-or-v1-test" }, chat: chatFn }
     );
     expect(outcome.status).toBe("ok");
@@ -151,7 +160,7 @@ describe("paraphraseAnswer", () => {
       result("Poli Gigi buka hari Sabtu mulai pukul 17.00 WITA.")
     );
     const outcome = await paraphraseAnswer(
-      { question: "Gigi buka Sabtu?", template: CLOSED_TEMPLATE, pack: "PACK" },
+      { template: CLOSED_TEMPLATE, pack: "PACK" },
       { env: { OPENROUTER_API_KEY: "sk-or-v1-test" }, chat: chatFn }
     );
     expect(outcome.status).toBe("rejected:validation");
@@ -163,7 +172,7 @@ describe("paraphraseAnswer", () => {
       throw new OpenRouterError("timeout", "too slow");
     });
     const outcome = await paraphraseAnswer(
-      { question: "Gigi buka Sabtu?", template: CLOSED_TEMPLATE, pack: "PACK" },
+      { template: CLOSED_TEMPLATE, pack: "PACK" },
       { env: { OPENROUTER_API_KEY: "sk-or-v1-test" }, chat: chatFn }
     );
     expect(outcome.status).toBe("error:timeout");
@@ -172,7 +181,7 @@ describe("paraphraseAnswer", () => {
 });
 
 describe("paraphraseWithBudget", () => {
-  const request = { question: "Gigi buka Sabtu?", template: CLOSED_TEMPLATE, pack: "PACK" };
+  const request = { template: CLOSED_TEMPLATE, pack: "PACK" };
   const safeText = "Poli Gigi tutup hari Sabtu, jadwal berikutnya Rabu 16.30–21.00 WITA.";
   const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -217,7 +226,7 @@ describe("paraphraseWithBudget", () => {
 });
 
 describe("model fallback chain", () => {
-  const request = { question: "Gigi buka Sabtu?", template: CLOSED_TEMPLATE, pack: "PACK" };
+  const request = { template: CLOSED_TEMPLATE, pack: "PACK" };
   const safeText = "Poli Gigi tutup hari Sabtu, jadwal berikutnya Rabu 16.30–21.00 WITA.";
 
   it("moves to the next model on a retryable provider error", async () => {

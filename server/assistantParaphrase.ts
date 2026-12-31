@@ -9,14 +9,14 @@
  * returns no text, and the caller falls back to the template.
  *
  * Fact gate (`paraphraseIsSafe`), all of it derived from the template text:
- *   1. every letter/day/number the paraphrase names already appears in the
- *      template — no invented hours, dates, or "5 poli". This replaces the
+ *   1. poli/day/time/number facts must appear in the same order as in the
+ *      template, preserving their associations. This replaces the
  *      engine's `validateAgainstPack()` here: that guard only accepts clock
  *      times that exist in the schedule map, and PrimeCare's own `status`
  *      template legitimately contains the current time ("Sekarang 12.30"),
  *      which is not a schedule boundary. Subset-of-template is both stricter
  *      (nothing new can appear) and correct for that case;
- *   2. no day name that the template did not mention;
+ *   2. no added, omitted, or reordered day names;
  *   3. no flipped polarity (a "tutup" answer may not become "buka", and a
  *      "buka" answer must still say it opens);
  *   4. no medical/emergency vocabulary the template did not already use;
@@ -30,7 +30,7 @@ import {
   type ChatParams,
   type ChatResult,
 } from "./_core/openrouter";
-import { type AssistantIntent } from "@shared/assistant/engine";
+import { POLI, type AssistantIntent } from "@shared/assistant/engine";
 
 /** Intents where a paraphrase adds tone without touching the facts. */
 export const PARAPHRASE_INTENTS: ReadonlySet<AssistantIntent> = new Set<AssistantIntent>([
@@ -72,7 +72,6 @@ export type ParaphraseOutcome = {
 };
 
 export type ParaphraseRequest = {
-  question: string;
   /** Deterministic answer the model must preserve. */
   template: string;
   /** Knowledge pack from the engine (cached in Redis when REDIS_URL is set). */
@@ -118,7 +117,21 @@ function numbers(text: string): string[] {
 }
 
 function daysIn(text: string): string[] {
-  return DAY_NAMES.filter(day => new RegExp(`\\b${day}\\b`, "i").test(text));
+  return (text.match(new RegExp(`\\b(?:${DAY_NAMES.join("|")})\\b`, "gi")) ?? []).map(
+    day => DAY_NAMES.find(name => name.toLowerCase() === day.toLowerCase())!
+  );
+}
+
+function poliMentions(text: string): string[] {
+  return POLI.flatMap(poli => {
+    const matcher = new RegExp(poli.aliases.source, `${poli.aliases.flags}g`);
+    return [...text.matchAll(matcher)].map(match => ({
+      index: match.index ?? 0,
+      name: poli.name,
+    }));
+  })
+    .sort((a, b) => a.index - b.index)
+    .map(match => match.name);
 }
 
 /**
@@ -130,21 +143,12 @@ export function paraphraseIsSafe(text: string, template: string): boolean {
   if (candidate.length < 12 || candidate.length > 320) return false;
   if (MARKDOWN.test(candidate)) return false;
 
-  // 1. nothing numeric that the template did not already say
-  const templateTimes = new Set(timeTokens(template));
-  const templateNumbers = new Set([...numbers(template), ...templateTimes]);
-  for (const token of timeTokens(candidate)) {
-    if (!templateTimes.has(token)) return false;
-  }
-  for (const token of numbers(candidate)) {
-    if (!templateNumbers.has(token)) return false;
-  }
-
-  // 2. no day the template never mentioned
-  const templateDays = new Set(daysIn(template));
-  for (const day of daysIn(candidate)) {
-    if (!templateDays.has(day)) return false;
-  }
+  // Keep fact-bearing tokens in the same order so their poli/day/hour
+  // associations cannot be reassigned by a rewrite.
+  if (JSON.stringify(timeTokens(candidate)) !== JSON.stringify(timeTokens(template))) return false;
+  if (JSON.stringify(numbers(candidate)) !== JSON.stringify(numbers(template))) return false;
+  if (JSON.stringify(daysIn(candidate)) !== JSON.stringify(daysIn(template))) return false;
+  if (JSON.stringify(poliMentions(candidate)) !== JSON.stringify(poliMentions(template))) return false;
 
   // 3. polarity must survive the rewrite ("tidak buka" counts as closed)
   const templateClosed = /\btutup\b|\btidak (?:buka|melayani)\b|\bbelum buka\b/i.test(template);
@@ -162,7 +166,8 @@ export function paraphraseIsSafe(text: string, template: string): boolean {
 }
 
 /**
- * Rewrite `template` in friendlier Indonesian. Never throws; returns a status
+ * Rewrite `template` in friendlier Indonesian. The user question is not sent
+ * to the provider. Never throws; returns a status
  * the caller records in `ask_log` and caches alongside the answer.
  */
 export async function paraphraseAnswer(
@@ -199,7 +204,7 @@ export async function paraphraseAnswer(
             },
             {
               role: "user",
-              content: `Pertanyaan pasien: ${request.question}\nJawaban acuan: ${request.template}`,
+              content: `Jawaban acuan: ${request.template}`,
             },
           ],
           // Reasoning-capable free models spend the budget on hidden reasoning

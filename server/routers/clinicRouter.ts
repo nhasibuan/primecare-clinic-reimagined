@@ -125,10 +125,8 @@ export const clinicRouter = router({
       const result = await saveScheduleEntry(input);
       // Invalidate the shared CAG cache: pack and answer keys embed this epoch,
       // so a schedule edit makes every pre-edit reply unreachable without a key
-      // scan. (The deterministic engine still reads the static schedule map
-      // today; the bump only costs one recompute, and becomes load-bearing once
-      // the pack is built from the database.)
-      void bumpPackVersion();
+      // scan. Assistant requests read the same published schedule as the public page.
+      await bumpPackVersion();
       invalidatePublic(PUBLIC_SCHEDULE_KEY);
       await recordAuditLog({
         actorId: ctx.user.id,

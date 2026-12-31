@@ -71,10 +71,10 @@ beforeEach(() => {
 });
 
 describe("keys and threshold", () => {
-  it("builds a prefixed sha1 key from the normalized question", () => {
-    const a = semanticEntryKey("Gigi buka hari Sabtu?");
-    expect(a).toMatch(/^primecare:cag:vec:[0-9a-f]{40}$/);
-    expect(semanticEntryKey("  gigi   BUKA hari sabtu? ")).toBe(a);
+  it("builds a versioned key from the normalized safe template seed", () => {
+    const a = semanticEntryKey(TEMPLATE);
+    expect(a).toMatch(/^primecare:cag:vec:v2:[0-9a-f]{40}$/);
+    expect(semanticEntryKey(`  ${TEMPLATE.toLowerCase()}  `)).toBe(a);
   });
 
   it("defaults to the measured 0.80 threshold and accepts an override", () => {
@@ -94,7 +94,7 @@ describe("semanticLookup", () => {
 
   it("returns a hit when the template matches and the score clears the floor", async () => {
     redis.searchReply = replyFor("0.15", templateHash(TEMPLATE)); // 1 - 0.15 = 0.85
-    const { hit } = await semanticLookup("dokter gigi sabtu buka?", TEMPLATE, {
+    const { hit } = await semanticLookup(TEMPLATE, TEMPLATE, {
       env: ENV,
       fetchImpl: embedFetch(),
     });
@@ -104,7 +104,7 @@ describe("semanticLookup", () => {
 
   it("refuses a near-duplicate whose deterministic answer differs", async () => {
     redis.searchReply = replyFor("0.05", templateHash("Poli Kandungan tutup hari Sabtu."));
-    const { hit } = await semanticLookup("kandungan sabtu buka?", TEMPLATE, {
+    const { hit } = await semanticLookup(TEMPLATE, TEMPLATE, {
       env: ENV,
       fetchImpl: embedFetch(),
     });
@@ -113,7 +113,7 @@ describe("semanticLookup", () => {
 
   it("refuses a match below the similarity floor", async () => {
     redis.searchReply = replyFor("0.41", templateHash(TEMPLATE)); // 0.59
-    const { hit } = await semanticLookup("jam buka poli umum", TEMPLATE, {
+    const { hit } = await semanticLookup(TEMPLATE, TEMPLATE, {
       env: ENV,
       fetchImpl: embedFetch(),
     });
@@ -122,7 +122,7 @@ describe("semanticLookup", () => {
 
   it("does nothing without a Workers AI token", async () => {
     const fetchImpl = embedFetch();
-    const { hit } = await semanticLookup("Gigi buka hari Sabtu?", TEMPLATE, { env: {}, fetchImpl });
+    const { hit } = await semanticLookup(TEMPLATE, TEMPLATE, { env: {}, fetchImpl });
     expect(hit).toBeNull();
     expect(fetchImpl).not.toHaveBeenCalled();
     expect(redis.calls).toHaveLength(0);
@@ -132,14 +132,14 @@ describe("semanticLookup", () => {
     redis.failSearch = true;
     redis.searchReply = replyFor("0.05", templateHash(TEMPLATE));
     await expect(
-      semanticLookup("Gigi buka hari Sabtu?", TEMPLATE, { env: ENV, fetchImpl: embedFetch() })
+      semanticLookup(TEMPLATE, TEMPLATE, { env: ENV, fetchImpl: embedFetch() })
     ).resolves.toMatchObject({ hit: null });
   });
 
   it("creates the index once per process", async () => {
     redis.searchReply = replyFor("0.05", templateHash(TEMPLATE));
-    await semanticLookup("a", TEMPLATE, { env: ENV, fetchImpl: embedFetch() });
-    await semanticLookup("b", TEMPLATE, { env: ENV, fetchImpl: embedFetch() });
+    await semanticLookup(TEMPLATE, TEMPLATE, { env: ENV, fetchImpl: embedFetch() });
+    await semanticLookup(TEMPLATE, TEMPLATE, { env: ENV, fetchImpl: embedFetch() });
     expect(redis.createAttempts).toBe(1);
     expect(redis.calls.find(call => call.command === "FT.CREATE")?.args[0]).toBe(SEMANTIC_INDEX);
   });
@@ -147,21 +147,22 @@ describe("semanticLookup", () => {
 
 describe("semanticStore", () => {
   it("writes the vector, payload and a 6-hour TTL", async () => {
-    await semanticStore("Gigi buka hari Sabtu?", TEMPLATE, "Poli Gigi tutup hari Sabtu.", "poli_status", Float32Array.from(vector(0.25)));
+    await semanticStore(TEMPLATE, TEMPLATE, "Poli Gigi tutup hari Sabtu.", "poli_status", Float32Array.from(vector(0.25)));
 
     expect(redis.writes).toHaveLength(1);
     const [{ key, args }] = redis.writes;
-    expect(key).toBe(semanticEntryKey("Gigi buka hari Sabtu?"));
+    expect(key).toBe(semanticEntryKey(TEMPLATE));
     const map = new Map<string, unknown>();
     for (let i = 0; i < args.length - 1; i += 2) map.set(String(args[i]), args[i + 1]);
     expect(map.get("templateHash")).toBe(templateHash(TEMPLATE));
     expect(map.get("answer")).toBe("Poli Gigi tutup hari Sabtu.");
+    expect(map.has("question")).toBe(false);
     expect((map.get("vector") as Buffer).length).toBe(EMBEDDING_DIMENSIONS * 4);
     expect(redis.expiries[0]).toEqual({ key, seconds: ANSWER_TTL_S });
   });
 
   it("skips the write without an embedding", async () => {
-    await semanticStore("q", TEMPLATE, "a", "status", null);
+    await semanticStore(TEMPLATE, TEMPLATE, "a", "status", null);
     expect(redis.writes).toHaveLength(0);
   });
 });

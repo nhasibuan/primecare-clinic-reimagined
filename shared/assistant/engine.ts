@@ -2,12 +2,13 @@
  * SIPOLI — deterministic clinic-schedule assistant (Cache-Augmented, no LLM needed).
  *
  * Principle 0: the schedule is data, not model opinion. Every answer below is
- * computed from CLINIC_SCHEDULE and the WITA clock; the LLM paraphrase step is
- * optional and its output must pass validateAgainstPack() before it is shown.
+ * computed from the published schedule map and the WITA clock; the static
+ * schedule is only the fallback. The LLM paraphrase step is optional and its
+ * output must pass the paraphrase fact gate before it is shown.
  */
 
 import { CLINIC_SCHEDULE, INDONESIAN_DAYS } from "../clinicSchedule";
-import type { ClinicScheduleDay } from "../clinicSchedule";
+import type { ClinicScheduleDay, ClinicScheduleMap } from "../clinicSchedule";
 
 export const WITA_TIME_ZONE = "Asia/Makassar";
 export const WHATSAPP_URL = "https://wa.me/6285215862526";
@@ -151,8 +152,12 @@ export function humanDate(iso: string): string {
 
 export type DaySchedule = ClinicScheduleDay;
 
-export function scheduleFor(poliName: string, dayName: string): DaySchedule | null {
-  return CLINIC_SCHEDULE[poliName]?.[dayName] ?? null;
+export function scheduleFor(
+  poliName: string,
+  dayName: string,
+  scheduleMap: ClinicScheduleMap = CLINIC_SCHEDULE
+): DaySchedule | null {
+  return scheduleMap[poliName]?.[dayName] ?? null;
 }
 
 export type PoliStatus = {
@@ -168,12 +173,17 @@ export type PoliStatus = {
 };
 
 /** Status of one poli at a given instant (today) or on a future day. */
-export function statusFor(poli: PoliMeta, now: Date, offsetDays = 0): PoliStatus {
+export function statusFor(
+  poli: PoliMeta,
+  now: Date,
+  offsetDays = 0,
+  scheduleMap: ClinicScheduleMap = CLINIC_SCHEDULE
+): PoliStatus {
   const clock = witaClock(now);
   const dateIso = offsetDays === 0 ? clock.iso : addDays(clock.iso, offsetDays);
   const dow = dateFromIso(dateIso).getUTCDay();
   const dayName = DAY_NAMES[dow];
-  const schedule = scheduleFor(poli.name, dayName);
+  const schedule = scheduleFor(poli.name, dayName, scheduleMap);
 
   // Without fixed hours (by appointment only) the poli is never "open now":
   // availability has to be confirmed by staff.
@@ -193,7 +203,7 @@ export function statusFor(poli: PoliMeta, now: Date, offsetDays = 0): PoliStatus
     isOpen,
     start: schedule?.start,
     end: schedule?.end,
-    next: schedule ? undefined : nextOpening(poli, now, offsetDays),
+    next: schedule ? undefined : nextOpening(poli, now, offsetDays, false, scheduleMap),
   };
 }
 
@@ -202,14 +212,15 @@ export function nextOpening(
   poli: PoliMeta,
   now: Date,
   offsetDays = 0,
-  includeToday = false
+  includeToday = false,
+  scheduleMap: ClinicScheduleMap = CLINIC_SCHEDULE
 ): { dayName: string; dateIso: string; start?: string; end?: string } | undefined {
   const clock = witaClock(now);
   const firstStep = includeToday ? 0 : offsetDays + 1;
   for (let step = firstStep; step <= offsetDays + 8; step += 1) {
     const iso = addDays(clock.iso, step);
     const dayName = DAY_NAMES[dateFromIso(iso).getUTCDay()];
-    const schedule = scheduleFor(poli.name, dayName);
+    const schedule = scheduleFor(poli.name, dayName, scheduleMap);
     if (!schedule) continue;
     // Today only counts while the poli has not closed yet.
     if (step === 0 && schedule.end && clock.minutes >= toMinutes(schedule.end))
@@ -224,8 +235,12 @@ export function nextOpening(
   return undefined;
 }
 
-export function openPoli(now: Date, offsetDays = 0): PoliStatus[] {
-  return POLI.map(poli => statusFor(poli, now, offsetDays)).filter(
+export function openPoli(
+  now: Date,
+  offsetDays = 0,
+  scheduleMap: ClinicScheduleMap = CLINIC_SCHEDULE
+): PoliStatus[] {
+  return POLI.map(poli => statusFor(poli, now, offsetDays, scheduleMap)).filter(
     status => status.isOpen
   );
 }
@@ -252,8 +267,8 @@ function poliListLabel(statuses: PoliStatus[]): string {
     .join(", ");
 }
 
-function weeklySummary(poli: PoliMeta): string {
-  const days = CLINIC_SCHEDULE[poli.name] ?? {};
+function weeklySummary(poli: PoliMeta, scheduleMap: ClinicScheduleMap): string {
+  const days = scheduleMap[poli.name] ?? {};
   const openDays = DAY_NAMES.filter(day => days[day]);
   const closed = DAY_NAMES.filter(day => !days[day]);
   const timed = openDays.filter(day => days[day].start && days[day].end);
@@ -282,11 +297,15 @@ function weeklySummary(poli: PoliMeta): string {
   return parts.join(" ");
 }
 
-function daySummary(now: Date, offsetDays: number): string {
+function daySummary(
+  now: Date,
+  offsetDays: number,
+  scheduleMap: ClinicScheduleMap
+): string {
   const clock = witaClock(now);
   const dateIso = offsetDays === 0 ? clock.iso : addDays(clock.iso, offsetDays);
   const dayName = DAY_NAMES[dateFromIso(dateIso).getUTCDay()];
-  const open = POLI.map(poli => statusFor(poli, now, offsetDays)).filter(
+  const open = POLI.map(poli => statusFor(poli, now, offsetDays, scheduleMap)).filter(
     status => (offsetDays === 0 ? status.isOpen : status.hasSchedule)
   );
   const label =
@@ -316,9 +335,30 @@ export type AssistantAnswer = {
   intent: AssistantIntent;
 };
 
+/** Extracts only known public schedule terms; never returns arbitrary input. */
+export function canonicalScheduleQuery(
+  question: string,
+  intent: AssistantIntent
+): string {
+  const poliNames = POLI.filter(poli => poli.aliases.test(question)).map(
+    poli => poli.name
+  );
+  const days = DAY_NAMES.filter(day =>
+    new RegExp(`\\b${day}\\b`, "i").test(question)
+  );
+  const relativeDays = ["besok", "lusa"].filter(term =>
+    new RegExp(`\\b${term}\\b`, "i").test(question)
+  );
+  return [intent, ...poliNames, ...days, ...relativeDays].join("|");
+}
+
 const DISCLAIMER = "Info ini hanya jadwal praktik, bukan saran medis.";
 
-export function answerQuestion(question: string, now: Date): AssistantAnswer {
+export function answerQuestion(
+  question: string,
+  now: Date,
+  scheduleMap: ClinicScheduleMap = CLINIC_SCHEDULE
+): AssistantAnswer {
   const q = question.trim();
   if (!q) {
     return {
@@ -362,14 +402,14 @@ export function answerQuestion(question: string, now: Date): AssistantAnswer {
   if (poli) {
     if (weekday !== null) {
       const dayName = DAY_NAMES[weekday];
-      const schedule = scheduleFor(poli.name, dayName);
+      const schedule = scheduleFor(poli.name, dayName, scheduleMap);
       if (schedule) {
         return {
           intent: "poli_status",
           answer: `${poli.name} buka hari ${dayName} ${openPhrase(schedule)}.`,
         };
       }
-      const next = nextOpening(poli, now, 0, true);
+      const next = nextOpening(poli, now, 0, true, scheduleMap);
       return {
         intent: "poli_status",
         answer:
@@ -381,7 +421,7 @@ export function answerQuestion(question: string, now: Date): AssistantAnswer {
     }
 
     if (offset > 0) {
-      const status = statusFor(poli, now, offset);
+      const status = statusFor(poli, now, offset, scheduleMap);
       const label = offset === 1 ? "Besok" : "Lusa";
       if (status.hasSchedule) {
         return {
@@ -391,12 +431,12 @@ export function answerQuestion(question: string, now: Date): AssistantAnswer {
       }
       return {
         intent: "poli_status",
-        answer: `${label} (${status.dayName}) ${poli.name} tutup. ${weeklySummary(poli)}`,
+        answer: `${label} (${status.dayName}) ${poli.name} tutup. ${weeklySummary(poli, scheduleMap)}`,
       };
     }
 
     if (/sekarang|masih buka|sudah buka|sedang buka|buka\?|buka sekarang/i.test(q)) {
-      const status = statusFor(poli, now);
+      const status = statusFor(poli, now, 0, scheduleMap);
       const clock = witaClock(now);
       if (status.isOpen) {
         return {
@@ -415,19 +455,19 @@ export function answerQuestion(question: string, now: Date): AssistantAnswer {
         answer:
           `${poli.name} tutup hari ${status.dayName}.` +
           (status.next
-            ? ` Jadwal berikutnya: ${status.next.dayName} ${openPhrase(status.next)}.`
+          ? ` Jadwal berikutnya: ${status.next.dayName} ${openPhrase(status.next)}.`
             : ""),
       };
     }
 
-    return { intent: "poli_week", answer: weeklySummary(poli) };
+    return { intent: "poli_week", answer: weeklySummary(poli, scheduleMap) };
   }
 
   if (weekday !== null) {
     const dayName = DAY_NAMES[weekday];
-    const open = POLI.filter(poliItem => scheduleFor(poliItem.name, dayName)).map(poliItem => ({
+    const open = POLI.filter(poliItem => scheduleFor(poliItem.name, dayName, scheduleMap)).map(poliItem => ({
       poli: poliItem.name,
-      schedule: scheduleFor(poliItem.name, dayName)!,
+      schedule: scheduleFor(poliItem.name, dayName, scheduleMap)!,
     }));
     if (open.length === 0) {
       return { intent: "weekday_list", answer: `Hari ${dayName} tidak ada poli yang buka.` };
@@ -441,10 +481,10 @@ export function answerQuestion(question: string, now: Date): AssistantAnswer {
   }
 
   if (offset > 0 || SCHEDULE_WORDS.test(q)) {
-    const base = daySummary(now, offset);
-    if (offset === 0 && openPoli(now).length === 0) {
+    const base = daySummary(now, offset, scheduleMap);
+    if (offset === 0 && openPoli(now, 0, scheduleMap).length === 0) {
       const clock = witaClock(now);
-      const upcoming = POLI.map(poliItem => statusFor(poliItem, now))
+      const upcoming = POLI.map(poliItem => statusFor(poliItem, now, 0, scheduleMap))
         .filter(status => !status.isOpen && status.next)
         .sort((a, b) => (a.next!.dateIso < b.next!.dateIso ? -1 : 1))[0];
       return {
@@ -482,10 +522,13 @@ export function validateAgainstPack(text: string): boolean {
 }
 
 /** Static knowledge pack (±400 tokens) for a future LLM paraphrase layer. */
-export function buildKnowledgePack(now: Date): string {
+export function buildKnowledgePack(
+  now: Date,
+  scheduleMap: ClinicScheduleMap = CLINIC_SCHEDULE
+): string {
   const clock = witaClock(now);
   const lines = POLI.map(poli => {
-    const days = CLINIC_SCHEDULE[poli.name] ?? {};
+    const days = scheduleMap[poli.name] ?? {};
     const entries = DAY_NAMES.filter(day => days[day]).map(
       day => `${day} ${rangeLabel(days[day])}`
     );

@@ -14,8 +14,8 @@
  *      the caller: recompute from `shared/assistant/engine.ts`, which stays the
  *      single source of truth. Nothing here may fail a request.
  *   2. Never blocks a response. Writes are fire-and-forget (`void`).
- *   3. Cache only schedule questions and deterministic answers — the same
- *      boundary as SIPOLI's `answer_cache`. No patient or clinical data.
+ *   3. Cache only deterministic schedule answers and their derived keys. User
+ *      questions are never written to Redis.
  *   4. Answers are keyed by pack version + WITA date, so an admin schedule
  *      change (`bumpPackVersion`) and midnight both invalidate them even though
  *      the TTL is 6 hours.
@@ -86,9 +86,9 @@ export function packKey(version: number, dateIso: string): string {
   return `${KEY_PREFIX}:pack:${version}:${dateIso}`;
 }
 
-/** Case- and whitespace-insensitive question hash, bound to version and date. */
-export function answerKey(version: number, dateIso: string, question: string): string {
-  const normalized = question.trim().toLowerCase().replace(/\s+/g, " ");
+/** Case- and whitespace-insensitive answer hash, bound to version and date. */
+export function answerKey(version: number, dateIso: string, answer: string): string {
+  const normalized = answer.trim().toLowerCase().replace(/\s+/g, " ");
   const digest = createHash("sha1")
     .update(`${normalized}|${dateIso}|${version}`)
     .digest("hex");

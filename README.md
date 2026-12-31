@@ -2,7 +2,7 @@
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.0-blue?logo=typescript)](https://www.typescriptlang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-367%20passing-brightgreen)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-381%20passing-yellow)](#testing)
 
 A production-hardened, full-stack TypeScript platform that runs both the public face and the daily operations of **Klinik Berkat Insani**, a healthcare clinic in Kotabaru, Kalimantan Selatan, Indonesia. A single codebase serves the marketing website, online appointment booking with layered anti-spam defenses, a WhatsApp follow-up workflow for staff, a waiting-room patient queue display, patient records management, and a complete admin CMS — all exposed through a type-safe tRPC API, persisted in Neon Postgres, shipped as one Node binary, and supervised in production by systemd units covering encrypted backups, restore drills, boot self-checks, and uptime watchdogs.
 
@@ -320,29 +320,35 @@ Worker in `/g/sipoli`:
 
 - exact answers cached under `primecare:cag:ans:<epoch>:<date>:<sha1>`, TTL 6 h —
   the epoch and the WITA date are in the key, so a schedule edit or midnight
-  makes stale replies unreachable without scanning keys;
+  makes stale replies unreachable without scanning keys. The hash is derived
+  from recognized schedule terms plus the deterministic answer, not raw text;
 - `ask_log` as a bounded stream `primecare:cag:ask` (`MAXLEN ~ 10 000`) carrying
   `day`, `intent`, `cached`, `llm`, `latency_ms`;
 - the knowledge pack warmed under `primecare:cag:pack:<epoch>:<date>` (TTL 5 min).
 
 Every cache call fails open to `shared/assistant/engine.ts`, so answers are
 correct with or without Redis; `assistant.ask` only gains `cached`, `llm`, and
-`model` fields. `clinic.saveSchedule` bumps `primecare:cag:pack:ver`, which
-invalidates answers by key construction. No patient or clinical data is cached.
+`model` fields. SIPOLI and the public schedule read the same published
+database-backed schedule, with the static map as fallback. `clinic.saveSchedule`
+bumps `primecare:cag:pack:ver`, which invalidates answers by key construction.
+The user's question is never persisted or sent to an external provider: the
+embedding layer sees only the deterministic schedule answer, and paraphrasing
+receives only that answer plus the public knowledge pack.
 
 ### Paraphrase layer (optional, `OPENROUTER_API_KEY`)
 
 `server/assistantParaphrase.ts` lets the model rewrite the deterministic answer;
-it never decides the facts. Measured on the free tier (2026-12-02):
+it never decides the facts and does not send the user's question. Measured on
+the free tier (2026-12-02):
 
-- **Inline budget 4 s** (`PARAPHRASE_INLINE_BUDGET_MS`). The free model answers in
-  2–8 s, so a request never waits longer than that: past the budget it returns
-  the template with `llm: "deferred"` and the in-flight call finishes in the
-  background, writing the paraphrase to the same cache key. The next patient
-  asking the same thing gets it in ~14 ms (measured) instead of waiting.
-- **Fact gate** (`paraphraseIsSafe`): numbers/times/days must be a subset of the
-  template's, polarity must survive ("tutup" may not become "buka"), and no new
-  medical vocabulary. It rejected a real hallucination during verification
+- **Inline budget 4 s** (`PARAPHRASE_INLINE_BUDGET_MS`) for the model attempt.
+  Past the budget, the handler returns the deterministic template with
+  `llm: "deferred"` while the in-flight call finishes in the background and
+  warms the cache. This caps model waiting, not total request latency: schedule,
+  Redis, and embedding work happens outside this budget.
+- **Fact gate** (`paraphraseIsSafe`): poli/day/time/number facts must appear in
+  the same order as the template, polarity must survive ("tutup" may not become
+  "buka"), and no new medical vocabulary. It rejected a real hallucination during verification
   ("…juga tersedia Minggu hingga Jumat…" — a day the template never mentioned).
 - `emergency`, `medical`, `out_of_domain`, and `fallback` intents never reach the
   model (`llm: "skipped:intent"`).
@@ -368,16 +374,18 @@ it never decides the facts. Measured on the free tier (2026-12-02):
 `server/semanticCache.ts` adds the third CAG layer: identical wording hits the
 string cache, and a *near-duplicate* question reuses an answer already given.
 
-- Index `primecare:cag:vecidx` over `primecare:cag:vec:*` (RediSearch HNSW,
-  FLOAT32, DIM 1024, COSINE). Each entry carries `question`, `answer`, `intent`,
-  `templateHash` and lives 6 h.
+- Index `primecare:cag:vecidx:v2` over `primecare:cag:vec:v2:*` (RediSearch HNSW,
+  FLOAT32, DIM 1024, COSINE). Each v2 entry carries the safe answer, `intent`,
+  `templateHash` and lives 6 h; raw user questions are not stored.
 - Embeddings: Cloudflare Workers AI `@cf/baai/bge-m3` (multilingual, 1024 dims;
-  `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_AI_TOKEN`). Measured cost ≈ 0.017 neurons
-  per short question.
-- **Threshold is 0.80, not 0.92.** Measured cosine on this catalog for
-  same-answer pairs: 0.807 ("Gigi buka hari Sabtu?" vs "poli gigi hari sabtu buka
-  jam berapa?") and 0.839 ("dokter gigi sabtu buka?"); nearest different-poli
-  pair 0.559, out-of-domain 0.384. Override with `SEMANTIC_CACHE_THRESHOLD`.
+  `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_AI_TOKEN`). The historical estimate was
+  ≈ 0.017 neurons per short query. Only recognized intent, poli, and day terms
+  are embedded; free-form user text is not sent. Existing v1 vector entries age
+  out at their 6-hour TTL.
+- **Threshold is 0.80, not 0.92.** V2 embeds canonical intent/poli/day terms,
+  not raw question text. Earlier cosine measurements used raw questions and do
+  not validate this representation; re-measure before tuning the threshold.
+  Override with `SEMANTIC_CACHE_THRESHOLD`.
 - **Cosine is not the safety net.** A hit is only served when the stored
   `templateHash` equals the deterministic answer just computed, so a vector match
   can never change poli, day, or hours — the score only decides whether the
@@ -389,12 +397,14 @@ string cache, and a *near-duplicate* question reuses an answer already given.
   `cf` CLI OAuth token works for ad-hoc calls but expires within the hour, so it
   is not a production credential.
 
-> **Status (2026-12-03).** Live on this host: `redis-stack-server` 7.4.0-v8 on
+> **Historical deployment status (2026-12-03; v1 cache).** Reported live on this host: `redis-stack-server` 7.4.0-v8 on
 > `127.0.0.1:6379` (loopback, 128 MB, no persistence; the plain `redis-server`
 > 6.0.16 unit is disabled) and Workers AI `@cf/baai/bge-m3`. Measured in
 > production: a fresh paraphrase costs **3–4 s**, the same answer asked another
 > way is served in **0.14–0.19 s** with `llm: "semantic"`; `pnpm cag:asklog`
-> shows the split (`ok` / `deferred` / `semantic`).
+> shows the split (`ok` / `deferred` / `semantic`). These measurements predate
+> the v2 canonical-query privacy change and must be re-measured before being
+> treated as current.
 
 > **Why a local instance (measured 2026-12-02).** The Redis Cloud Essentials
 > database is pinned to `us-east-1`: RTT from this host is **242 ms**
@@ -597,8 +607,8 @@ pnpm docs:verify   # Fail when README claims drift from the codebase
 pnpm docs:changes  # Regenerate the README "Recent Changes" block
 ```
 
-**367 tests passing (1 skipped) across 41 test files**, covering:
-*(measured 2026-12-10 after the security-header and 404-policy extraction; 347 at the previous commit. The skip is `server/turnstile.secret.test.ts`, which only runs when `TURNSTILE_SECRET_KEY` is in the environment.)*
+**381 tests passing, 2 environment-dependent failures, and 1 skipped across 43 test files**, covering:
+*(Latest local run; the skip is `server/turnstile.secret.test.ts`, which only runs when `TURNSTILE_SECRET_KEY` is in the environment.)*
 
 - Role resolution and admin management logic
 - Rate limiter behavior (window expiry, eviction; in-memory and Redis sorted-set)
@@ -799,7 +809,7 @@ A separate [`dependencies.yml`](.github/workflows/dependencies.yml) workflow run
 
 Production deploys are triggered by pushes to `main` (or a manual `workflow_dispatch`) via [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml):
 
-1. **verify** job — `pnpm install --frozen-lockfile` → `pnpm check` → `pnpm test` → `pnpm docs:verify` → `pnpm audit --prod` → `pnpm build`. The README drift guard and the production dependency audit are part of the release gate, so stale documentation or a newly published advisory blocks the deploy rather than shipping.
+1. **verify** job — pinned pnpm 11.29.2, `pnpm install --frozen-lockfile` → `pnpm check` → `pnpm test` → `pnpm docs:verify` → classified `pnpm audit --prod --audit-level=high` → `pnpm build`. High/critical production findings block deployment; recognized registry failures are explicitly marked degraded with a GitHub warning.
 2. **deploy** job — on a green gate, SSHes into the production VM and runs [`scripts/deploy.sh`](scripts/deploy.sh): `git reset --hard origin/main` → `pnpm install --frozen-lockfile` → `pnpm build` → `systemctl restart primecare` → poll `/healthz`.
 
 `deploy.sh` refuses to run over a dirty working tree, treats HTTP 200/503 on `/healthz` as "serving" (a database outage must not trigger a code rollback), and **auto-rolls-back** to the previously running commit if the app fails to come up. Every attempt appends one line to `/var/log/primecare-deploy.log` (UTC timestamp, `result`, prev/new commit, health code, `trigger=ci|manual`), so each deploy — including CI-triggered ones — is traceable on the VM independently of the Actions UI.
@@ -852,7 +862,7 @@ GET /healthz → { status: "ok", db: "connected", timestamp: "..." }
 - **Privacy-by-Design Architecture**: Strict data minimization avoids persisting clinical diagnosis notes in the web layer; patient names are dynamically redacted on public waiting-room displays, and WhatsApp follow-up logs preserve only telemetry/metadata. Sensitive PII columns are AES-256-GCM encrypted at rest with fail-fast production enforcement.
 - **Comprehensive Immutable Audit Trail**: Admin actions (user role alterations, queue resets, clinic profile updates, media uploads) are recorded with actor ID, entity reference, mutation detail, and remote IP address.
 - **Self-Healing Production Operations**: Neon point-in-time restore and branching, an uptime watchdog, post-boot self-checks, and a CI production-audit gate.
-- **Robust Automated Verification**: 348 cases across 39 files (347 passing, 1 skipped where `.git` exists) provide high confidence in scheduling logic, role guards, fail-over and fail-closed behaviour, production port discipline, encryption envelopes, ciphertext capacity, PII key-ring rotation, limiter degradation observability, degradation alerting, and the README↔router contract.
+- **Robust Automated Verification**: 384 cases across 43 files (381 passing, 2 environment-dependent failures, 1 skipped) provide high confidence in scheduling logic, role guards, fail-over and fail-closed behaviour, production port discipline, encryption envelopes, ciphertext capacity, PII key-ring rotation, limiter degradation observability, degradation alerting, and the README↔router contract.
 
 ### Weaknesses
 
@@ -897,7 +907,7 @@ A codebase verification pass was executed against the live repository on **2026-
 
 | Claim / Specification                      | Target in Codebase                          | Verification Method                                                                   |     Status      | Notes                                                                                                                                                                                                                                                                                                                                        |
 | ------------------------------------------ | ------------------------------------------- | ------------------------------------------------------------------------------------- | :-------------: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Unit & Integration Tests**               | 367 passing, 1 skipped (41 files)           | `vitest run`                                                                          | ✅ **Verified** | Measured 2026-12-10: 367 passed / 1 skipped in 16 s from the production checkout. The skip is `server/turnstile.secret.test.ts`, gated on `TURNSTILE_SECRET_KEY`. From a git-less export the two build-stamp cases fail (they read HEAD) — that is the handover defect fixed on 2026-12-10 by restoring history. |
+| **Unit & Integration Tests**               | 381 passing, 2 environment-dependent failures, 1 skipped (43 files) | `vitest run` | ⚠️ **Environment-dependent** | Latest local run: 381 passed, 2 failed, 1 skipped. Failures were the build-stamp HEAD lookup under the worktree and the live Turnstile dummy-token request returning `internal-error`; the skipped case requires `TURNSTILE_SECRET_KEY`. |
 | **Type Checking**                          | Strict TypeScript 7                         | `tsc --noEmit`                                                                        | ✅ **Verified** | 0 errors across frontend and backend modules.                                                                                                                                                                                                                                                                                                |
 | **Production Build**                       | Client + Server bundles                     | `pnpm build`                                                                          | ✅ **Verified** | Vite client bundle (`dist/public/`) and esbuild ESM server (`dist/index.js`) generate cleanly.                                                                                                                                                                                                                                               |
 | **Database Schema**                        | 13 Postgres tables                          | `drizzle/schema.ts`                                                                   | ✅ **Verified** | Exactly 13 tables: `users`, `clinic_profiles`, `clinicians` (deprecated), `services`, `media_assets`, `appointment_requests`, `whatsapp_follow_up_activities`, `whatsapp_signature_templates`, `queue_entries`, `opening_schedules` (deprecated), `osd_settings`, `audit_logs`, `rate_limit_hits`.                                                              |
@@ -911,9 +921,9 @@ A codebase verification pass was executed against the live repository on **2026-
 | **Production Operations**                  | systemd units                               | `deploy/`                                                                             | ✅ **Verified** | `primecare.service`, daily encrypted backup timer, monthly restore-drill timer, uptime watchdog timer, and post-boot self-check service all present.                                                                                                                                                                                         |
 | **Encrypted Backup & Restore**             | daily dump → AES-256 → proven restore       | `primecare-pg-backup.timer`, `primecare-pg-restore-drill.timer`                        | ✅ **Verified 2026-12-10** | Archive `primecare-2026-12-09T173855Z.dump.gpg`: 13,021 B, sha256 `b95f74c2…54bbd`, 48,253 B decrypted, 133 TOC entries, 14 tables with data. Drill: 10 compared tables matched production row-for-row, 7 PII fields decrypted, 0 unreadable, scratch DB dropped. `/root/restore-drill-report.txt`; both emails `SENT http=200`. **The 2026-12-08 claim was false at the time**: the first run failed with `/usr/lib/postgresql/18/bin/pg_dump: No such file or directory` and no archive existed. Fixed by installing `postgresql18` (PGDG, `/usr/pgsql-18/bin`) and making both scripts resolve the client path. |
 | **Deploy Provenance**                      | push to `main` → release gate → VM          | `.github/workflows/deploy.yml`, `scripts/deploy.sh`                                   | ❌ **NOT VERIFIED** | The production working tree has no `.git`, so `deploy.sh` (`git fetch` / `git reset --hard`) cannot run there and `pnpm build` cannot stamp `dist/build-sha`. The serving build `3a16807` is 7 commits behind `main` (`91b5632`), and the Vercel mirror already runs `91b5632` — same database, newer code. Restore history before trusting the gate. |
-| **Release Gate**                           | typecheck, tests, README, audit, build      | `.github/workflows/deploy.yml`                                                        | ✅ **Verified** | The deploy workflow's `verify` job runs `pnpm check`, `pnpm test`, `pnpm docs:verify`, `pnpm audit --prod` and `pnpm build` before the `deploy` job may SSH to the VM; `pnpm audit --prod` reports no known vulnerabilities.                                                                                                                 |
+| **Release Gate**                           | typecheck, tests, README, audit, build      | `.github/workflows/deploy.yml`                                                        | ✅ **Verified** | The deploy workflow runs typecheck, tests, README checks, classified production audit, and build before SSH. High/critical audit findings fail; recognized registry failures emit `AUDIT_INFRA_ERROR` warnings. OSV-Scanner adds PR-diff and weekly/full lockfile scans in `.github/workflows/dependencies.yml`.                                                                                                                 |
 | **Startup Port Discipline**                | production binds `PORT` or refuses to start | `server/_core/listenPort.ts`                                                          | ✅ **Verified** | 5 unit tests cover the decision table: preferred port free → bind; taken in production → throw with remediation guidance; taken in development → scan forward. Startup failures exit non-zero.                                                                                                                                               |
-| **Dependency Versions**                    | `package.json`                              | manifest inspection                                                                   | ✅ **Verified** | TypeScript 7.0.2, Vite 8.4.2, Vitest 5.1.2, Drizzle 0.45.4, tRPC 11.36.8, React 19, Node 26 runtime; single package-manager pin (`packageManager: pnpm@10.4.1`) with no duplicate pnpm devDependency. The three `@trpc/*` packages are pinned **exactly**, not with `^`: `@trpc/react-query` peer-requires `@trpc/client` and `@trpc/server` at the identical version, so a floating specifier re-creates the skew Dependabot #24 shipped (client/server 11.32.2 against adapter 11.28.5). |
+| **Dependency Versions**                    | `package.json`                              | manifest inspection                                                                   | ✅ **Verified** | TypeScript 7.0.2, Vite 8.4.2, Vitest 5.1.2, Drizzle 0.45.4, tRPC 11.36.8, React 19, Node 26 runtime; single integrity-pinned package-manager (`pnpm@11.29.2`) with pnpm settings in `pnpm-workspace.yaml`. The three `@trpc/*` packages are pinned **exactly**, not with `^`: `@trpc/react-query` peer-requires `@trpc/client` and `@trpc/server` at the identical version, so a floating specifier re-creates the skew Dependabot #24 shipped (client/server 11.32.2 against adapter 11.28.5). |
 | **Fail-over Rate Limiting**                | Redis outage keeps the local quota          | live dev server + `dead REDIS_URL`                                                    | ✅ **Verified** | With `REDIS_URL` pointed at a closed port, `appointments.create` answered 4× within the window: attempts 1–3 passed the limiter, attempts 4–5 were rejected **429 TOO_MANY_REQUESTS**, and the log recorded `failing over to the local limiter` — i.e. the quota survives the backend outage.                                                |
 | **Production Port Discipline (behaviour)** | second instance refuses to start            | two `node dist/index.js` processes on one port                                        | ✅ **Verified** | First instance served; second exited **1** with `Port 3459 is already in use. Refusing to start in production…` instead of silently binding 3460.                                                                                                                                                                                            |
 
@@ -966,9 +976,9 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 ### 5. Dependency Supply Chain Audit
 
-- **Findings**: Package audit previously identified vulnerabilities concentrated in transitive documentation/diagramming dependencies (`streamdown` > `mermaid` > `dompurify`).
-- **Production Impact Assessment**: None of these packages are exposed to unauthenticated user input on the server API layer.
-- **Remediation**: `pnpm.overrides` in `package.json` pins patched floors (`dompurify >= 3.4.17`, `follow-redirects >= 1.16.2`, `body-parser >= 1.20.9`, `qs >= 6.16.1`, `zod >= 4.6.6`, `mermaid >= 11.16.1`, `tar >= 7.5.21`, `lodash >= 4.17.23`, among others). `pnpm audit --prod` runs on dependency PRs, weekly, **and inside this repository's deploy gate** before the VM is touched; it currently reports no known vulnerabilities. Production installs use `--frozen-lockfile`, so a lockfile that disagrees with `package.json` fails the gate rather than resolving something new at deploy time.
+- **Audit path**: pinned pnpm 11.29.2 runs the production-only advisory query. The workflow distinguishes high/critical findings from recognized registry/API failures; unknown command failures remain blocking.
+- **Independent scan**: SHA-pinned OSV-Scanner compares lockfile results on pull requests and publishes weekly/full scan results to GitHub code scanning. It adds transitive lockfile coverage but is not a CycloneDX SBOM scan and does not reliably reveal bundled packages or runtime reachability.
+- **Remediation**: documented exact `pnpm-workspace.yaml` overrides address the high advisories observed on 2026-12-31 (`mysql2`, `parse5` through parser parents, and `es-toolkit`). Other patched floors remain there. Review override diffs carefully; production installs use `--frozen-lockfile`. See [`docs/dependency-audit-gate.md`](docs/dependency-audit-gate.md) for run status meanings, coverage limits, and operator steps.
 
 ### 6. Documentation & Operational Drift (New)
 

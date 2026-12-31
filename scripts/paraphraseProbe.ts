@@ -18,8 +18,7 @@ const models = [
 ];
 
 const now = new Date();
-const question = "Gigi buka hari Sabtu?";
-const template = answerQuestion(question, now);
+const template = answerQuestion("Gigi buka hari Sabtu?", now);
 const pack = buildKnowledgePack(now);
 const messages = [
   {
@@ -33,7 +32,7 @@ const messages = [
   },
   {
     role: "user" as const,
-    content: `Pertanyaan pasien: ${question}\nJawaban acuan: ${template.answer}`,
+    content: `Jawaban acuan: ${template.answer}`,
   },
 ];
 

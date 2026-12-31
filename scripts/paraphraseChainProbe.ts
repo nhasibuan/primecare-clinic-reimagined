@@ -16,8 +16,7 @@ if (models.length === 0) {
 }
 
 const now = new Date();
-const question = "Gigi buka hari Sabtu?";
-const answer = answerQuestion(question, now);
+const answer = answerQuestion("Gigi buka hari Sabtu?", now);
 const pack = buildKnowledgePack(now);
 
 console.log("chain:", models.join(" → "));
@@ -25,7 +24,7 @@ console.log("template:", answer.answer);
 
 const started = Date.now();
 const outcome = await paraphraseAnswer(
-  { question, template: answer.answer, pack, timeoutMs: 15_000 },
+  { template: answer.answer, pack, timeoutMs: 15_000 },
   { models }
 );
 console.log(`result: ${Date.now() - started}ms`, JSON.stringify(outcome, null, 2));
