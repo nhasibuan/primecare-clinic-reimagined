@@ -1010,6 +1010,9 @@ A comprehensive adversarial security evaluation identified the following threat 
 
 _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do not edit by hand._
 
+- `2b3191f` · 2026-12-31 · Merge pull request #33 from nhasibuan/expert-sniffle
+- `26653db` · 2026-12-31 · fix: harden dependency audit gate
+- `94602db` · 2026-12-31 · fix: harden SIPOLI schedule handling
 - `dce6035` · 2026-12-21 · perf(cache): cache publicContent + public schedule 60 min to cut Neon wakes
 - `608d3b2` · 2026-12-19 · fix(uptime): exclude DEEP deep-check lines from uptime/incident counts
 - `eb2c926` · 2026-12-14 · fix(watchdog): probe /livez routinely, /healthz deep check 6-hourly alert-only
@@ -1017,9 +1020,6 @@ _Auto-generated from the last commits on `main` by `pnpm docs:changes` — do no
 - `8ce6704` · 2026-12-13 · fix(home): include Keluarga Berencana in hero strip service list
 - `33f81df` · 2026-12-13 · feat(home): add Keluarga Berencana tab before Farmasi dan Apotek
 - `1211688` · 2026-12-13 · fix(home): add Vaksinasi to hero strip service list
-- `8c4eca1` · 2026-12-13 · fix(home): Vaksinasi tab body; rename Apotek tab to Farmasi dan Apotek
-- `e87791c` · 2026-12-13 · feat(home): add Vaksinasi tab before Apotek with its own copy and image
-- `307227d` · 2026-12-13 · feat(home): Apotek copy; complete per-tab toast copy for all four tabs
 <!-- recent-changes:end -->
 
 ## Contributing
